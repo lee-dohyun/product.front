@@ -5,6 +5,7 @@ import { Button, Field, Figure, Tag } from "@posselect/ui";
 import { findMatchingVariant } from "@/lib/variant-matching";
 import ProductQa from "./ProductQa";
 import ProductNotice from "./ProductNotice";
+import ProductReviewsSection from "./ProductReviewsSection";
 import { readPurchaseError } from "@/lib/api-error";
 import type { PublicPolicy } from "@/lib/product-notice";
 import { isProductWishlisted } from "@/lib/wishlist";
@@ -235,6 +236,8 @@ export default function ProductDetailClient({ productId, initialProduct }: Reado
       )}
 
       <ProductNotice productId={product.id} categoryId={product.category.id} />
+
+      <ProductReviewsSection productId={product.id} />
 
       <ProductQa productName={product.name} />
     </main>
