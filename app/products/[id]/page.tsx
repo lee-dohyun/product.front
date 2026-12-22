@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { fetchProductDetailOnServer, fetchSaleSuspendedOnServer } from "@/lib/product-server";
@@ -35,7 +36,11 @@ export default async function ProductDetailPage({ params }: PageProps) {
   const { id } = await params;
   const result = await loadProduct(id);
   if (result.status === "not-found") notFound();
-  if (result.status !== "ok") return <ProductDetailClient productId={id} initialProduct={null} />;
+  // 쿠키가 있는지만 본다(값 검증·인가는 게이트웨이와 백엔드 몫). 비로그인에서 401 이 날 호출을 줄이는 용도다.
+  const hasSession = (await cookies()).has("ACCESS_TOKEN");
+  if (result.status !== "ok") {
+    return <ProductDetailClient productId={id} initialProduct={null} hasSession={hasSession} />;
+  }
   // 구조화 데이터(gateway#332) - 서버가 상품을 읽었을 때만 낸다.
   const saleSuspended = await fetchSaleSuspendedOnServer(id);
   return (
@@ -44,7 +49,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildProductJsonLd(result.data, saleSuspended)) }}
       />
-      <ProductDetailClient productId={id} initialProduct={result.data} />
+      <ProductDetailClient productId={id} initialProduct={result.data} hasSession={hasSession} />
     </>
   );
 }

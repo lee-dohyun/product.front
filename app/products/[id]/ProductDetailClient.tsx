@@ -47,10 +47,12 @@ function cartButtonLabel(s: { saleSuspended: boolean; soldOut: boolean; added: b
  * 서버 조회가 실패하면 null 로 오고, 그때는 예전처럼 브라우저 조회로만 그린다(폴백).
  * 서버 값은 revalidate 주기만큼 낡을 수 있으므로 마운트 후 같은 출처 `/api/products/{id}` 로 다시 읽어
  * 재고·가격을 최신으로 맞춘다. 선택한 옵션은 다시 읽어도 유지한다.
+ * `hasSession` 은 로그인 쿠키가 있는지만 뜻한다(product.front#92) - 권한 판단에 쓰지 않는다.
  */
-export default function ProductDetailClient({ productId, initialProduct }: Readonly<{
+export default function ProductDetailClient({ productId, initialProduct, hasSession }: Readonly<{
   productId: string;
   initialProduct: ProductDetail | null;
+  hasSession: boolean;
 }>) {
   const [product, setProduct] = useState<ProductDetail | null>(initialProduct);
   const [selectedValues, setSelectedValues] = useState<Record<number, number>>(() => initialSelection(initialProduct));
@@ -237,7 +239,7 @@ export default function ProductDetailClient({ productId, initialProduct }: Reado
 
       <ProductNotice productId={product.id} categoryId={product.category.id} />
 
-      <ProductReviewsSection productId={product.id} />
+      <ProductReviewsSection productId={product.id} hasSession={hasSession} />
 
       <ProductQa productName={product.name} />
     </main>

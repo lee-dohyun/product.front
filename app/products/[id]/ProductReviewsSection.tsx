@@ -32,13 +32,17 @@ type ReportFeedback = {
  *
  * 상품 상세 페이지 하단에 평균 별점·총 리뷰 수, 공개 리뷰 목록(페이지네이션·신고),
  * 그리고 배송 완료된 본인 주문 상품이 있을 때 노출되는 리뷰 작성 폼을 제공한다.
- * 비로그인 사용자는 `/reviews/eligible` 의 401 응답을 오류 없이 무시하고 공개 리뷰만 본다.
+ * 비로그인(`hasSession=false`)이면 `/reviews/eligible` 을 호출하지 않고 공개 리뷰만 보여준다(product.front#92).
+ * 화면을 연 뒤 세션이 만료된 경우의 401 은 오류 없이 무시한다.
  *
  * @author leedohyun
  * @since 2026-12-17
  * @see {@link https://github.com/lee-dohyun/gateway/issues/333}
  */
-export default function ProductReviewsSection({ productId }: Readonly<{ productId: number | string }>) {
+export default function ProductReviewsSection({
+  productId,
+  hasSession,
+}: Readonly<{ productId: number | string; hasSession: boolean }>) {
   const [reviewPage, setReviewPage] = useState<ProductReviewPage | null>(null);
   const [page, setPage] = useState(0);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -71,6 +75,7 @@ export default function ProductReviewsSection({ productId }: Readonly<{ productI
   }, [productId, page, refreshTick]);
 
   useEffect(() => {
+    if (!hasSession) return;
     let cancelled = false;
     fetchEligibleReviewItems(productId)
       .then((result) => {
@@ -86,7 +91,7 @@ export default function ProductReviewsSection({ productId }: Readonly<{ productI
     return () => {
       cancelled = true;
     };
-  }, [productId, refreshTick]);
+  }, [productId, hasSession, refreshTick]);
 
   const handleReviewCreated = useCallback(() => {
     setLoading(true);
