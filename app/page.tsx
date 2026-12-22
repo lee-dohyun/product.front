@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { fetchFirstProductPageOnServer } from "@/lib/product-server";
 import { PRODUCT_SITE_URL } from "@/lib/product-seo";
+import { isNarrowed, listPageHref, parseListFilter, type ProductListFilter } from "@/lib/product-list";
 import ProductListClient from "./ProductListClient";
 
 /**
@@ -11,35 +12,40 @@ import ProductListClient from "./ProductListClient";
  */
 export const dynamic = "force-dynamic";
 
-type PageProps = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+type SearchParams = Record<string, string | string[] | undefined>;
+type PageProps = { searchParams: Promise<SearchParams> };
 
 function single(value: string | string[] | undefined): string | null {
   const v = Array.isArray(value) ? value[0] : value;
   return v ? v : null;
 }
 
+function filterOf(params: SearchParams): ProductListFilter {
+  return parseListFilter((name) => single(params[name]));
+}
+
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
-  const params = await searchParams;
-  const q = single(params.q);
-  const category = single(params.category);
+  const filter = filterOf(await searchParams);
+  const { q, category } = filter;
+  // 검색·정렬·필터 결과 쪽은 색인하지 않는다 - 조건 조합마다 얇은 중복 페이지가 생긴다.
+  const robots = { index: false, follow: true };
   if (q) {
-    // 검색 결과 쪽은 색인하지 않는다 - 검색어마다 얇은 중복 페이지가 생긴다.
-    return { title: `"${q}" 검색 결과 | PosSelect`, robots: { index: false, follow: true } };
+    return { title: `"${q}" 검색 결과 | PosSelect`, robots };
+  }
+  if (isNarrowed(filter)) {
+    return { robots };
   }
   const canonical = category ? `${PRODUCT_SITE_URL}/?category=${encodeURIComponent(category)}` : `${PRODUCT_SITE_URL}/`;
   return { alternates: { canonical } };
 }
 
 export default async function ProductListPage({ searchParams }: PageProps) {
-  const params = await searchParams;
-  const category = single(params.category);
-  const q = single(params.q);
-  const result = await fetchFirstProductPageOnServer({ category, q });
+  const filter = filterOf(await searchParams);
+  const result = await fetchFirstProductPageOnServer(filter);
   return (
     <ProductListClient
-      key={`${category ?? ""}|${q ?? ""}`}
-      category={category}
-      q={q}
+      key={listPageHref(filter)}
+      filter={filter}
       initialPage={result.status === "ok" ? result.data : null}
     />
   );

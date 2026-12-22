@@ -1,3 +1,4 @@
+import { NO_FILTER } from "./product-list";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   fetchAllProductIdsOnServer,
@@ -52,7 +53,7 @@ describe("fetchProductDetailOnServer", () => {
 describe("fetchFirstProductPageOnServer", () => {
   it("page·size 를 명시해 첫 쪽을 받는다(product.api#141 대비)", async () => {
     const fetcher = vi.fn<(url: string) => Promise<Response>>(async () => json([{ id: 1 }], 200, { "X-Total-Count": "30" }));
-    const result = await fetchFirstProductPageOnServer({ category: "5", q: null }, fetcher as unknown as typeof fetch);
+    const result = await fetchFirstProductPageOnServer({ ...NO_FILTER, category: "5" }, fetcher as unknown as typeof fetch);
     expect(result).toEqual({ status: "ok", data: { items: [{ id: 1 }], total: 30 } });
     const url = new URL(fetcher.mock.calls[0][0]);
     expect(url.pathname).toBe("/api/products");
@@ -62,7 +63,7 @@ describe("fetchFirstProductPageOnServer", () => {
   });
 
   it("실패는 error", async () => {
-    expect(await fetchFirstProductPageOnServer({ category: null, q: null }, (async () => json([], 500)) as unknown as typeof fetch)).toEqual({ status: "error" });
+    expect(await fetchFirstProductPageOnServer(NO_FILTER, (async () => json([], 500)) as unknown as typeof fetch)).toEqual({ status: "error" });
   });
 });
 
