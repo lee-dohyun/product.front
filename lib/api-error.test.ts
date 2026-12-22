@@ -13,6 +13,13 @@ describe("purchaseErrorMessage", () => {
     expect(purchaseErrorMessage(500, "NullPointerException at ...", FALLBACK)).toBe(FALLBACK);
     expect(purchaseErrorMessage(404, "variant not found: 3", FALLBACK)).toBe(FALLBACK);
   });
+  it("서버가 답하지 못했으면(502·503·504) 입력값 탓을 하지 않고 다시 시도를 안내한다", () => {
+    for (const status of [502, 503, 504]) {
+      expect(purchaseErrorMessage(status, '{"status":503}', FALLBACK)).toBe(
+        "일시적으로 처리하지 못했습니다. 잠시 후 다시 시도해주세요.",
+      );
+    }
+  });
   it("HTML·JSON·빈 본문·지나치게 긴 본문은 기본 문구", () => {
     expect(purchaseErrorMessage(409, "<html>…</html>", FALLBACK)).toBe(FALLBACK);
     expect(purchaseErrorMessage(409, '{"error":"x"}', FALLBACK)).toBe(FALLBACK);
