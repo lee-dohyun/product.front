@@ -11,7 +11,7 @@
  * - 재고·판매 상태는 revalidate 주기만큼 늦을 수 있다. 구매 판단에 쓰는 값은 client 가 다시 읽는다.
  */
 import type { Option, Variant } from "@/lib/variant-matching";
-import { productListUrl, type ProductPage, type ProductSummary } from "@/lib/product-list";
+import { productListUrl, type ProductListFilter, type ProductPage, type ProductSummary } from "@/lib/product-list";
 
 export type ProductDetail = {
   id: number;
@@ -70,7 +70,7 @@ export async function fetchProductDetailOnServer(
  * 같은 결과가 나오게.
  */
 export async function fetchFirstProductPageOnServer(
-  filter: { category: string | null; q: string | null },
+  filter: ProductListFilter,
   fetcher: typeof fetch = fetch,
 ): Promise<ServerResult<ProductPage>> {
   try {
