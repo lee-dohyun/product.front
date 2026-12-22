@@ -124,11 +124,11 @@ export default function ProductReviewsSection({
       aria-labelledby="product-reviews-heading"
     >
       <div className="flex items-baseline justify-between flex-wrap gap-2 mb-4">
-        <h3 id="product-reviews-heading" className="m-0">
+        <h2 id="product-reviews-heading" className="heading-md m-0">
           상품 리뷰
-        </h3>
+        </h2>
         {reviewPage && (
-          <div className="flex items-center gap-2 text-sm" aria-label="리뷰 요약">
+          <div className="flex items-center gap-2 text-sm" role="group" aria-label="리뷰 요약">
             <span style={{ color: "var(--color-warning)", fontWeight: 700 }}>
               ★ {formatRatingAvg(reviewPage.ratingAvg)}
             </span>
@@ -277,7 +277,7 @@ function ReviewWriteForm({
         padding: "var(--space-4)",
       }}
     >
-      <h4 className="mt-0 mb-3">리뷰 작성</h4>
+      <h3 className="mt-0 mb-3" style={{ fontSize: 20 }}>리뷰 작성</h3>
 
       {eligibleItems.length > 1 && (
         <div className="mb-3">
@@ -320,7 +320,7 @@ function ReviewWriteForm({
                 border: "none",
                 cursor: submitting ? "default" : "pointer",
                 fontSize: "1.25rem",
-                color: star <= rating ? "var(--color-warning)" : "var(--color-neutral-400)",
+                color: star <= rating ? "var(--color-warning)" : "var(--color-neutral-700)",
                 padding: "var(--space-1)",
                 lineHeight: 1,
               }}
@@ -429,6 +429,7 @@ function ReviewListItem({
       <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
         <div className="flex items-center gap-2 text-sm" style={{ flex: "1 1 0", minWidth: 0 }}>
           <span
+            role="img"
             aria-label={`별점 ${review.rating}점`}
             style={{ color: "var(--color-warning)", letterSpacing: "0.05em", flexShrink: 0 }}
           >
@@ -455,7 +456,7 @@ function ReviewListItem({
             style={{
               background: "transparent",
               border: "none",
-              color: "var(--color-neutral-600)",
+              color: "var(--color-neutral-700)",
               cursor: "pointer",
               fontSize: "0.8rem",
               padding: "var(--space-1)",

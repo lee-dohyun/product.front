@@ -284,7 +284,7 @@ export default function CartPage() {
                 <th>상품</th>
                 <th>수량</th>
                 <th>가격</th>
-                <th></th>
+                <th><span className="sr-only">삭제</span></th>
               </tr>
             </thead>
             <tbody>
@@ -298,7 +298,7 @@ export default function CartPage() {
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={item.thumbnailUrl}
-                            alt={item.name}
+                            alt=""
                             className="w-full h-full object-cover"
                           />
                         )}
@@ -310,6 +310,7 @@ export default function CartPage() {
                     <Input
                       type="number"
                       min={1}
+                      aria-label={`${item.name} 수량`}
                       value={item.quantity}
                       onChange={(e) =>
                         updateQuantity(item.variantId, Number(e.target.value))
@@ -319,7 +320,12 @@ export default function CartPage() {
                   </td>
                   <td>{item.price.toLocaleString()}원</td>
                   <td>
-                    <Button variant="ghost" onClick={() => removeItem(item.variantId)}>
+                    <Button
+                      variant="ghost"
+                      className="whitespace-nowrap"
+                      aria-label={`${item.name} 삭제`}
+                      onClick={() => removeItem(item.variantId)}
+                    >
                       삭제
                     </Button>
                   </td>
@@ -340,18 +346,20 @@ export default function CartPage() {
                 {summary.shippingFee > 0 && (
                   <p className="text-muted">배송비: +{summary.shippingFee.toLocaleString()}원</p>
                 )}
-                <h3>결제 예정 금액: {summary.payable.toLocaleString()}원</h3>
+                <h2 className="heading-md">결제 예정 금액: {summary.payable.toLocaleString()}원</h2>
               </>
             ) : (
-              <h3>합계: {summary.itemTotal.toLocaleString()}원</h3>
+              <h2 className="heading-md">합계: {summary.itemTotal.toLocaleString()}원</h2>
             )}
           </div>
 
           <div className="mt-8 pt-6" style={{ borderTop: "1px solid var(--color-divider)" }}>
-            <h4 className="mb-3">주문 정보</h4>
+            <h2 className="heading-sm mb-3">주문 정보</h2>
             {savedAddresses.length > 0 && (
-              <Field label="배송지">
+              <div className="field">
+                <label htmlFor="saved-address">배송지</label>
                 <select
+                  id="saved-address"
                   className="input"
                   value={selectedAddressId}
                   onChange={(e) => handleAddressSelect(e.target.value)}
@@ -363,7 +371,7 @@ export default function CartPage() {
                   ))}
                   <option value="manual">직접 입력</option>
                 </select>
-              </Field>
+              </div>
             )}
             <div className="flex flex-col gap-3 mb-4">
               <Field label="받는 분 이름">
@@ -410,7 +418,7 @@ export default function CartPage() {
                 />
               </Field>
             </div>
-            {error && <p className="text-sm mb-2" style={{ color: "var(--color-danger)" }}>{error}</p>}
+            {error && <p role="alert" className="text-sm mb-2" style={{ color: "var(--color-danger)" }}>{error}</p>}
             <Button
               variant="primary"
               block

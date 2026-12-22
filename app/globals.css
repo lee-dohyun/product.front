@@ -1,2 +1,10 @@
 @import "@posselect/ui/tokens.css";
 @import "tailwindcss";
+
+/* 제목 단계(h1 → h2)는 지키면서 크기는 예전 h3·h4 그대로 둔다. 값은 tokens.css 의 h3·h4 와 같다(gateway#421). */
+h2.heading-md { font-size: 25px; }
+h2.heading-sm { font-size: 20px; }
+@media (max-width: 768px) {
+  h2.heading-md { font-size: 21px; }
+  h2.heading-sm { font-size: 18px; }
+}

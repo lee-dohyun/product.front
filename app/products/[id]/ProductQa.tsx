@@ -56,7 +56,7 @@ export default function ProductQa({ productName }: { productName: string }) {
 
   return (
     <section className="mt-8 pt-6" style={{ borderTop: "1px solid var(--color-divider)" }}>
-      <h3 className="mb-1">AI 에게 물어보기</h3>
+      <h2 className="heading-md mb-1">AI 에게 물어보기</h2>
       <p className="text-sm text-muted mb-3">
         찾는 조건을 말로 적으면 카탈로그에서 어울리는 상품을 골라 설명해 드립니다.
       </p>
