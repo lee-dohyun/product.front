@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Button, Field, Figure, Tag } from "@posselect/ui";
+import { Button, Figure, Tag } from "@posselect/ui";
 import { findMatchingVariant } from "@/lib/variant-matching";
 import ProductQa from "./ProductQa";
 import ProductNotice from "./ProductNotice";
@@ -186,13 +186,16 @@ export default function ProductDetailClient({ productId, initialProduct, hasSess
           <Figure src={product.images[0].imageUrl} alt={product.name} />
         </div>
       )}
-      <h3 className="mb-2">{`${displayPrice.toLocaleString("ko-KR")}원`}</h3>
+      <h2 className="heading-md mb-2">{`${displayPrice.toLocaleString("ko-KR")}원`}</h2>
 
       {product.options.length > 0 && (
         <div className="flex flex-col gap-3 mb-4">
           {product.options.map((option) => (
-            <Field key={option.id} label={option.name}>
+            // Field 는 Input 에만 id 를 넘겨 select 와는 라벨이 연결되지 않는다 - 직접 잇는다(gateway#421).
+            <div key={option.id} className="field">
+              <label htmlFor={`option-${option.id}`}>{option.name}</label>
               <select
+                id={`option-${option.id}`}
                 className="input"
                 value={selectedValues[option.id] ?? ""}
                 onChange={(e) =>
@@ -205,7 +208,7 @@ export default function ProductDetailClient({ productId, initialProduct, hasSess
                   </option>
                 ))}
               </select>
-            </Field>
+            </div>
           ))}
         </div>
       )}

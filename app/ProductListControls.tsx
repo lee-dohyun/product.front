@@ -39,6 +39,10 @@ export default function ProductListControls({ filter }: Readonly<{ filter: Produ
     apply({ minPrice, maxPrice });
   };
 
+  const priceErrorProps = priceError
+    ? { "aria-invalid": true, "aria-describedby": "product-price-error" }
+    : {};
+
   return (
     <div className="mb-6" aria-busy={pending}>
       <div className="flex flex-wrap items-end gap-4">
@@ -60,10 +64,10 @@ export default function ProductListControls({ filter }: Readonly<{ filter: Produ
         </div>
         <form onSubmit={applyPrice} className="flex items-end gap-2" noValidate>
           <Field label="최소 가격(원)">
-            <Input name="minPrice" inputMode="numeric" defaultValue={filter.minPrice ?? ""} style={{ width: "7rem" }} />
+            <Input name="minPrice" inputMode="numeric" defaultValue={filter.minPrice ?? ""} {...priceErrorProps} style={{ width: "7rem" }} />
           </Field>
           <Field label="최대 가격(원)">
-            <Input name="maxPrice" inputMode="numeric" defaultValue={filter.maxPrice ?? ""} style={{ width: "7rem" }} />
+            <Input name="maxPrice" inputMode="numeric" defaultValue={filter.maxPrice ?? ""} {...priceErrorProps} style={{ width: "7rem" }} />
           </Field>
           <Button type="submit" variant="secondary" disabled={pending}>
             적용
@@ -80,7 +84,7 @@ export default function ProductListControls({ filter }: Readonly<{ filter: Produ
         </label>
       </div>
       {priceError && (
-        <p role="alert" className="text-sm mt-2 mb-0" style={{ color: "var(--color-danger)" }}>
+        <p id="product-price-error" role="alert" className="text-sm mt-2 mb-0" style={{ color: "var(--color-danger)" }}>
           {priceError}
         </p>
       )}

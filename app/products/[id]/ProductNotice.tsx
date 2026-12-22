@@ -65,12 +65,12 @@ export default function ProductNotice({ productId, categoryId }: { productId: nu
 function InfoTable({ title, rows }: { title: string; rows: NoticeRow[] }) {
   return (
     <div>
-      <h3 className="mb-2">{title}</h3>
+      <h2 className="heading-md mb-2">{title}</h2>
       <Table>
         <tbody>
           {rows.map((row) => (
             <tr key={row.label}>
-              <th style={{ width: "40%", textAlign: "left" }}>{row.label}</th>
+              <th scope="row" style={{ width: "40%", textAlign: "left" }}>{row.label}</th>
               <td>{row.value}</td>
             </tr>
           ))}
