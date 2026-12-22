@@ -427,15 +427,22 @@ function ReviewListItem({
       }}
     >
       <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
-        <div className="flex items-center gap-2 text-sm">
+        <div className="flex items-center gap-2 text-sm" style={{ flex: "1 1 0", minWidth: 0 }}>
           <span
             aria-label={`별점 ${review.rating}점`}
-            style={{ color: "var(--color-warning)", letterSpacing: "0.05em" }}
+            style={{ color: "var(--color-warning)", letterSpacing: "0.05em", flexShrink: 0 }}
           >
             {renderStars(review.rating)}
           </span>
-          <strong>{formatReviewAuthor(review.authorDisplayName)}</strong>
-          {createdDate && <span className="text-muted">{createdDate}</span>}
+          {/* 긴 이름이 날짜·신고 버튼을 밀어내지 않게 이름만 줄바꿈한다 (product.api#161) */}
+          <strong style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+            {formatReviewAuthor(review.authorDisplayName)}
+          </strong>
+          {createdDate && (
+            <span className="text-muted" style={{ flexShrink: 0, whiteSpace: "nowrap" }}>
+              {createdDate}
+            </span>
+          )}
         </div>
 
         {canReport && !reportOpen && (
