@@ -71,7 +71,7 @@ describe("ProductReviewsSection", () => {
       }) as unknown as typeof fetch,
     );
 
-    render(<ProductReviewsSection productId={9128} />);
+    render(<ProductReviewsSection productId={9128} hasSession={false} />);
 
     expect(await screen.findByText("배송이 빠르고 품질이 좋습니다.")).toBeInTheDocument();
     expect(screen.getByText("★ 4.5")).toBeInTheDocument();
@@ -80,6 +80,21 @@ describe("ProductReviewsSection", () => {
     expect(screen.getByText("구매자")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "리뷰 작성" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "신고" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [false, 0],
+    [true, 1],
+  ])("hasSession=%s 이면 작성 자격 API 를 %i번 호출한다", async (hasSession, calls) => {
+    const fetchSpy = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes("/reviews/eligible") ? jsonResponse(200, []) : jsonResponse(200, SAMPLE_PAGE),
+    );
+    vi.stubGlobal("fetch", fetchSpy as unknown as typeof fetch);
+
+    render(<ProductReviewsSection productId={9128} hasSession={hasSession} />);
+
+    expect(await screen.findByText("배송이 빠르고 품질이 좋습니다.")).toBeInTheDocument();
+    expect(fetchSpy.mock.calls.filter(([url]) => String(url).includes("/reviews/eligible"))).toHaveLength(calls);
   });
 
   it("리뷰가 없으면 빈 상태 문구를 표시한다", async () => {
@@ -100,7 +115,7 @@ describe("ProductReviewsSection", () => {
       }) as unknown as typeof fetch,
     );
 
-    render(<ProductReviewsSection productId={9128} />);
+    render(<ProductReviewsSection productId={9128} hasSession={false} />);
 
     expect(await screen.findByText("아직 작성된 리뷰가 없습니다.")).toBeInTheDocument();
     expect(screen.getByText("★ 0.0")).toBeInTheDocument();
@@ -168,7 +183,7 @@ describe("ProductReviewsSection", () => {
     });
     vi.stubGlobal("fetch", fetchSpy as unknown as typeof fetch);
 
-    render(<ProductReviewsSection productId={9128} />);
+    render(<ProductReviewsSection productId={9128} hasSession={true} />);
 
     expect(await screen.findByRole("heading", { name: "리뷰 작성" })).toBeInTheDocument();
 
@@ -209,7 +224,7 @@ describe("ProductReviewsSection", () => {
     });
     vi.stubGlobal("fetch", fetchSpy as unknown as typeof fetch);
 
-    render(<ProductReviewsSection productId={9128} />);
+    render(<ProductReviewsSection productId={9128} hasSession={true} />);
 
     expect(await screen.findByText("배송이 빠르고 품질이 좋습니다.")).toBeInTheDocument();
     const reportButtons = screen.getAllByRole("button", { name: "신고" });
