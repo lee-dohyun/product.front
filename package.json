@@ -12,7 +12,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@posselect/ui": "github:lee-dohyun/posselect-ui",
+    "@posselect/ui": "github:lee-dohyun/posselect-ui#v0.2.0",
     "next": "16.4.5",
     "react": "^19.0.0",
     "react-dom": "^19.3.0"
