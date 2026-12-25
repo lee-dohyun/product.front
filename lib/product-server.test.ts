@@ -2,6 +2,7 @@ import { NO_FILTER } from "./product-list";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   fetchAllProductIdsOnServer,
+  fetchCategoriesOnServer,
   fetchFirstProductPageOnServer,
   fetchProductDetailOnServer,
   fetchSaleSuspendedOnServer,
@@ -98,5 +99,21 @@ describe("fetchSaleSuspendedOnServer", () => {
   it("saleSuspended 를 읽고, 실패하면 null", async () => {
     expect(await fetchSaleSuspendedOnServer("7", (async () => json({ saleSuspended: true })) as unknown as typeof fetch)).toBe(true);
     expect(await fetchSaleSuspendedOnServer("7", (async () => json({}, 500)) as unknown as typeof fetch)).toBeNull();
+  });
+});
+
+describe("fetchCategoriesOnServer", () => {
+  it("카테고리 배열을 돌려주고 실패나 비배열 응답은 error", async () => {
+    const sample = [{ id: 1, name: "POS", parentId: null, sortOrder: 1 }];
+    expect(await fetchCategoriesOnServer((async () => json(sample)) as unknown as typeof fetch)).toEqual({
+      status: "ok",
+      data: sample,
+    });
+    expect(await fetchCategoriesOnServer((async () => json({}, 500)) as unknown as typeof fetch)).toEqual({
+      status: "error",
+    });
+    expect(await fetchCategoriesOnServer((async () => json({ bad: true })) as unknown as typeof fetch)).toEqual({
+      status: "error",
+    });
   });
 });

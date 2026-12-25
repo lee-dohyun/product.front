@@ -10,12 +10,13 @@
  *   product-api 는 항상 비로그인 신원으로 응답하고, 캐시된 응답에 남의 값이 섞이지 않는다.
  * - 재고·판매 상태는 revalidate 주기만큼 늦을 수 있다. 구매 판단에 쓰는 값은 client 가 다시 읽는다.
  */
+import type { Category } from "@/lib/categories";
 import type { Option, Variant } from "@/lib/variant-matching";
 import { productListUrl, type ProductListFilter, type ProductPage, type ProductSummary } from "@/lib/product-list";
 
 export type ProductDetail = {
   id: number;
-  category: { id: number; name: string };
+  category: { id: number; name: string; parentId?: number | null; sortOrder?: number | null };
   name: string;
   description: string | null;
   price: number;
@@ -23,8 +24,13 @@ export type ProductDetail = {
   images: { id: number; imageUrl: string; sortOrder: number }[];
   options: Option[];
   variants: Variant[];
-  /** 없거나 null 일 수 있다(구버전 응답). 구조화 데이터에만 쓴다. */
+  /** 없거나 null 일 수 있다(구버전 응답). */
   brand?: string | null;
+  listPrice?: number | null;
+  ratingAvg?: number | null;
+  reviewCount?: number | null;
+  shippingBadge?: string | null;
+  freeShipping?: boolean;
 };
 
 export type ServerResult<T> =
@@ -125,4 +131,26 @@ export async function fetchAllProductIdsOnServer(fetcher: typeof fetch = fetch):
     return { status: "error" };
   }
   return { status: "ok", data: [...new Set(ids)] };
+}
+
+/**
+ * 카테고리 전체 평면 목록 조회(서버 전용, product.front#116).
+ *
+ * 목록 상단 브레드크럼·하위 카테고리 필과 sitemap.xml 의 canonical 카테고리 URL 에 쓴다.
+ * 실패해도 error 를 돌려줘 목록 화면·sitemap 이 통째로 깨지지 않게 한다.
+ *
+ * @author antigravity
+ * @since 2026-12-25
+ * @see {@link https://github.com/lee-dohyun/product.front/issues/116}
+ */
+export async function fetchCategoriesOnServer(fetcher: typeof fetch = fetch): Promise<ServerResult<Category[]>> {
+  try {
+    const res = await serverFetch("/api/categories", fetcher);
+    if (!res.ok) return { status: "error" };
+    const data = await res.json();
+    if (!Array.isArray(data)) return { status: "error" };
+    return { status: "ok", data: data as Category[] };
+  } catch {
+    return { status: "error" };
+  }
 }

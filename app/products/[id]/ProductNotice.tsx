@@ -18,13 +18,27 @@ import {
  * 상품정보제공고시 + 배송·교환·반품 안내(product.front#40) + 판매자 정보(product.front#36).
  * 모두 구매 전에 보여야 하는 법정 정보다.
  *
- * 세 요청은 서로 독립이라 하나가 실패해도 나머지는 보여 준다. 고시 요건이 없는 카테고리는 고시 표를
- * 숨긴다. 판매자 정보를 못 불러오면 조용히 숨기지 않고 실패 문구를 남긴다 — 법정 표시가 빠진 것이
- * 화면에서 드러나야 한다.
+ * `policyManaged` 가 true 면 부모(`ProductDetailClient`)가 한 번만 조회한 `policy` 를 그대로
+ * 사용해 중복 `/api/products/{id}/policy` 호출을 없앤다(product.front#116).
+ * `SHOW_SELLER_INFO` 는 product.front#38 결정에 따라 그대로 유지한다.
+ *
+ * @author antigravity
+ * @since 2026-12-25
+ * @see {@link https://github.com/lee-dohyun/product.front/issues/116}
  */
-export default function ProductNotice({ productId, categoryId }: { productId: number; categoryId: number }) {
+export default function ProductNotice({
+  productId,
+  categoryId,
+  policy,
+  policyManaged = false,
+}: Readonly<{
+  productId: number;
+  categoryId: number;
+  policy?: PublicPolicy | null;
+  policyManaged?: boolean;
+}>) {
   const [noticeRows, setNoticeRows] = useState<NoticeRow[]>([]);
-  const [policyRows, setPolicyRows] = useState<NoticeRow[]>([]);
+  const [fetchedPolicyRows, setFetchedPolicyRows] = useState<NoticeRow[]>([]);
   const [sellerRows, setSellerRows] = useState<NoticeRow[] | null>(null);
   const [sellerError, setSellerError] = useState(false);
 
@@ -38,10 +52,12 @@ export default function ProductNotice({ productId, categoryId }: { productId: nu
       })
       .catch(() => setNoticeRows([]));
 
-    fetch(`/api/products/${productId}/policy`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((p: PublicPolicy | null) => setPolicyRows(buildPolicyRows(p)))
-      .catch(() => setPolicyRows([]));
+    if (!policyManaged) {
+      fetch(`/api/products/${productId}/policy`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((p: PublicPolicy | null) => setFetchedPolicyRows(buildPolicyRows(p)))
+        .catch(() => setFetchedPolicyRows([]));
+    }
 
     if (!SHOW_SELLER_INFO) return;
     fetch(`/api/products/${productId}/seller`)
@@ -50,7 +66,9 @@ export default function ProductNotice({ productId, categoryId }: { productId: nu
         setSellerRows(buildSellerRows((await r.json()) as PublicSellerInfo));
       })
       .catch(() => setSellerError(true));
-  }, [productId, categoryId]);
+  }, [productId, categoryId, policyManaged]);
+
+  const policyRows = policyManaged ? buildPolicyRows(policy ?? null) : fetchedPolicyRows;
 
   return (
     <section className="mt-8 flex flex-col gap-6">
@@ -62,7 +80,7 @@ export default function ProductNotice({ productId, categoryId }: { productId: nu
   );
 }
 
-function InfoTable({ title, rows }: { title: string; rows: NoticeRow[] }) {
+function InfoTable({ title, rows }: Readonly<{ title: string; rows: NoticeRow[] }>) {
   return (
     <div>
       <h2 className="heading-md mb-2">{title}</h2>

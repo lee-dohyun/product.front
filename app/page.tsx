@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
-import { fetchFirstProductPageOnServer } from "@/lib/product-server";
+import { fetchCategoriesOnServer, fetchFirstProductPageOnServer } from "@/lib/product-server";
 import { PRODUCT_SITE_URL } from "@/lib/product-seo";
 import { isNarrowed, listPageHref, parseListFilter, type ProductListFilter } from "@/lib/product-list";
 import ProductListClient from "./ProductListClient";
 
 /**
- * 상품 목록 - 첫 쪽 서버 렌더(product.front#74).
+ * 상품 목록 - 첫 쪽 및 카테고리 트리 서버 렌더(product.front#74, product.front#116).
  *
  * 빌드 타임에 프리렌더하지 않는다(서버 조회 주소가 클러스터 내부, store.front#53). HTML 은 매 요청 렌더하고
  * product-api 호출은 revalidate 주기당 1회다.
+ *
+ * @author antigravity
+ * @since 2026-12-25
+ * @see {@link https://github.com/lee-dohyun/product.front/issues/116}
  */
 export const dynamic = "force-dynamic";
 
@@ -41,12 +45,16 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 
 export default async function ProductListPage({ searchParams }: PageProps) {
   const filter = filterOf(await searchParams);
-  const result = await fetchFirstProductPageOnServer(filter);
+  const [result, categoriesResult] = await Promise.all([
+    fetchFirstProductPageOnServer(filter),
+    fetchCategoriesOnServer(),
+  ]);
   return (
     <ProductListClient
       key={listPageHref(filter)}
       filter={filter}
       initialPage={result.status === "ok" ? result.data : null}
+      categories={categoriesResult.status === "ok" ? categoriesResult.data : []}
     />
   );
 }

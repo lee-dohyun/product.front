@@ -7,7 +7,23 @@ export type ProductSummary = {
   price: number;
   stockQuantity: number;
   thumbnailUrl: string | null;
+  /** 이하 6개는 product.api ProductSummaryResponse 에 이미 있는 선택 필드(product.front#116). */
+  listPrice?: number | null;
+  ratingAvg?: number | null;
+  reviewCount?: number | null;
+  shippingBadge?: string | null;
+  freeShipping?: boolean;
+  brand?: string | null;
 };
+
+/** 빠른 가격 범위 프리셋(product.front#116). */
+export const PRICE_PRESETS = [
+  { label: "1만원 이하", minPrice: null, maxPrice: 10000 },
+  { label: "1~3만원", minPrice: 10000, maxPrice: 30000 },
+  { label: "3~5만원", minPrice: 30000, maxPrice: 50000 },
+  { label: "5~10만원", minPrice: 50000, maxPrice: 100000 },
+  { label: "10만원 이상", minPrice: 100000, maxPrice: null },
+] as const;
 
 export type ProductPage = { items: ProductSummary[]; total: number };
 
