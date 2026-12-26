@@ -83,4 +83,21 @@ describe("CartPage (product.front#116)", () => {
     });
     expect(screen.getByRole("button", { name: /선택 상품 주문하기/ })).toBeDisabled();
   });
+
+  it("고른 상품에 데모가 있을 때만 주문 정보에 실제 판매가 아니라고 알린다(gateway#447)", async () => {
+    const item = { productId: 1, price: 1000, quantity: 1, thumbnailUrl: null };
+    mockCartFetch({
+      items: [
+        { ...item, variantId: 10, name: "데모 상품", isDemo: true },
+        { ...item, variantId: 11, name: "실제 상품", isDemo: false },
+      ],
+      totalPrice: 2000,
+    });
+
+    render(<CartPage />);
+    expect(await screen.findByRole("note")).toHaveTextContent("실제로 판매하지 않으며");
+
+    fireEvent.click(screen.getAllByRole("checkbox", { name: /데모 상품/ })[0]);
+    await waitFor(() => expect(screen.queryByRole("note")).toBeNull());
+  });
 });

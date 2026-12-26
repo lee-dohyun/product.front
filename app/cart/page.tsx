@@ -12,6 +12,7 @@ import {
   parseQuantityDraft,
 } from "@/lib/cart-summary";
 import { fetchMemberGrade, gradeDiscountAmount, type MemberGrade } from "@/lib/grade-discount";
+import DemoNotice from "@/app/DemoNotice";
 import { createOrderAttempt, fetchWithRetry } from "@/lib/order-submit";
 
 type CartItem = {
@@ -25,6 +26,8 @@ type CartItem = {
   optionSummary?: string | null;
   stockQuantity?: number | null;
   available?: boolean;
+  /** 실제로 팔지 않는 데모 상품(gateway#447). */
+  isDemo?: boolean;
 };
 
 type Cart = {
@@ -746,6 +749,11 @@ export default function CartPage() {
 
           <div className="mt-8 pt-6" style={{ borderTop: "1px solid var(--color-divider)" }}>
             <h2 className="heading-sm mb-3">주문 정보</h2>
+            {selectedItems.some((item) => item.isDemo) && (
+              <DemoNotice>
+                데모 상품이 들어 있습니다. 실제로 판매하지 않으며, 주문해도 실제 결제나 배송은 이루어지지 않습니다.
+              </DemoNotice>
+            )}
             {savedAddresses.length > 0 && (
               <div className="field">
                 <label htmlFor="saved-address">배송지</label>
