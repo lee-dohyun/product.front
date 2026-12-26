@@ -28,6 +28,20 @@ export type ProductReview = {
   reportCount: number;
   createdAt: string;
   updatedAt: string;
+  helpfulCount?: number;
+  helpfulByMe?: boolean;
+  mine?: boolean;
+  replyContent?: string | null;
+  replyAuthorType?: "ADMIN" | "SELLER" | string | null;
+  repliedAt?: string | null;
+  replyUpdatedAt?: string | null;
+};
+
+/** 리뷰 도움이 돼요 응답. */
+export type HelpfulVoteResponse = {
+  reviewId: number;
+  helpfulCount: number;
+  helpfulByMe: boolean;
 };
 
 /** 백엔드 상품 리뷰 페이지 응답 (`GET /api/products/{productId}/reviews`). */
@@ -239,4 +253,46 @@ export async function reportProductReview(
     throw new ProductReviewError(res.status, reviewReportErrorMessage(res.status, body));
   }
   return (await res.json()) as ReportReviewResponse;
+}
+
+/** 본인 리뷰를 수정한다 (`PUT /api/reviews/{reviewId}`, gateway#465). */
+export async function updateProductReview(
+  reviewId: number,
+  payload: { rating: number; content: string },
+): Promise<ProductReview> {
+  const res = await fetch(`/api/reviews/${reviewId}`, {
+    method: "PUT",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new ProductReviewError(
+      res.status,
+      parseServerMessage(body) ?? "리뷰 수정에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+    );
+  }
+  return (await res.json()) as ProductReview;
+}
+
+/** 리뷰 도움이 돼요 투표/취소 (`POST`/`DELETE /api/reviews/{reviewId}/helpful`, gateway#465). */
+export async function toggleReviewHelpful(
+  reviewId: number,
+  currentlyVoted: boolean,
+): Promise<HelpfulVoteResponse> {
+  const res = await fetch(`/api/reviews/${reviewId}/helpful`, {
+    method: currentlyVoted ? "DELETE" : "POST",
+    credentials: "include",
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new ProductReviewError(
+      res.status,
+      res.status === 401
+        ? "로그인이 필요합니다."
+        : (parseServerMessage(body) ?? "도움이 돼요 처리에 실패했습니다."),
+    );
+  }
+  return (await res.json()) as HelpfulVoteResponse;
 }
