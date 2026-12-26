@@ -203,6 +203,7 @@ export default function CartPage() {
   const [placing, setPlacing] = useState(false);
   const [orderResult, setOrderResult] = useState<OrderResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loginEnded, setLoginEnded] = useState(false);
   // 같은 주문 내용의 재시도(자동·「주문하기」 다시 누름)를 같은 주문에 묶는 멱등 키(gateway#306).
   const orderAttempt = useRef(createOrderAttempt());
   // 로그인한 회원의 등급. 비로그인·조회 실패면 null 이고 할인 안내를 아예 보이지 않는다.
@@ -370,7 +371,18 @@ export default function CartPage() {
     if (!cart || selectedItems.length === 0 || hasUnavailableSelected) return;
     setPlacing(true);
     setError(null);
+    setLoginEnded(false);
     try {
+      // 화면을 열어 둔 사이 로그인이 끝났으면 비회원 주문으로 보내지 않는다(gateway#445). 토큰만 만료된 경우는
+      // 공통 헤더 스크립트가 이 요청 전에 갱신하므로 200 이다.
+      if (isMember) {
+        const me = await fetch("/api/auth/me", { credentials: "include" });
+        if (me.status === 401) {
+          setLoginEnded(true);
+          setError("로그인이 해제되었습니다. 다시 로그인한 뒤 주문해주세요.");
+          return;
+        }
+      }
       const orderedVariantIds = selectedItems.map((item) => item.variantId);
       const body = JSON.stringify({
         ordererName,
@@ -817,6 +829,17 @@ export default function CartPage() {
             {error && (
               <p role="alert" className="text-sm mb-2" style={{ color: "var(--color-danger)" }}>
                 {error}
+                {loginEnded && (
+                  <>
+                    {" "}
+                    <a
+                      className="underline"
+                      href={`https://customer.posselect.com/login?redirect_uri=${encodeURIComponent(window.location.href)}`}
+                    >
+                      로그인하기
+                    </a>
+                  </>
+                )}
               </p>
             )}
             <Button
