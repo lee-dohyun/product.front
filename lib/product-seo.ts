@@ -46,6 +46,8 @@ export function buildProductMetadata(product: ProductDetail): Metadata {
     title,
     description,
     alternates: { canonical: url },
+    // 데모 상품은 실제로 팔지 않으므로 검색 결과에 나오지 않게 한다(gateway#447).
+    ...(product.isDemo ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title,
       description,

@@ -83,6 +83,12 @@ describe("fetchAllProductIdsOnServer", () => {
     if (result.status === "ok") expect(result.data).toHaveLength(102);
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(new URL(fetcher.mock.calls[0][0]).searchParams.get("size")).toBe("100");
+    for (const [url] of fetcher.mock.calls) expect(new URL(url).searchParams.get("excludeDemo")).toBe("true");
+  });
+
+  it("데모가 아닌 상품이 없으면 빈 목록(error 아님)", async () => {
+    const fetcher = (async () => json([], 200, { "X-Total-Count": "0" })) as unknown as typeof fetch;
+    expect(await fetchAllProductIdsOnServer(fetcher)).toEqual({ status: "ok", data: [] });
   });
 
   it("한 쪽이라도 실패하면 error", async () => {

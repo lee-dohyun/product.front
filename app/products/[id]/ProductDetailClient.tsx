@@ -19,6 +19,7 @@ import type { PublicPolicy } from "@/lib/product-notice";
 import type { ProductDetail } from "@/lib/product-server";
 import { findMatchingVariant } from "@/lib/variant-matching";
 import { isProductWishlisted } from "@/lib/wishlist";
+import DemoNotice from "@/app/DemoNotice";
 import {
   fetchRestockSubscribedVariantIds,
   subscribeRestockAlert,
@@ -417,6 +418,7 @@ export default function ProductDetailClient({ productId, initialProduct, hasSess
               <div className="text-sm text-muted mb-1">{product.brand}</div>
             )}
             <h1 className="mb-3">{product.name}</h1>
+            {product.isDemo && <DemoNotice>데모 상품입니다. 실제로 판매하지 않으며, 주문해도 실제 결제나 배송은 이루어지지 않습니다.</DemoNotice>}
 
             {hasRating && (
               <a
