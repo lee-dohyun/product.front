@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Script from "next/script";
+import ShellScriptFallback from "./ShellScriptFallback";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -45,6 +46,7 @@ export default function RootLayout({
         {children}
         <Script src="https://shell.posselect.com/v1/footer.js" strategy="beforeInteractive" />
         <posselect-footer />
+        <ShellScriptFallback />
       </body>
     </html>
   );
