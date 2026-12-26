@@ -63,4 +63,64 @@ describe("비회원 주문 조회 (gateway#323)", () => {
 
     expect(await screen.findByText("주문을 찾을 수 없습니다. 주문번호와 연락처를 확인해주세요.")).toBeInTheDocument();
   });
+
+  const fill = (id: string, phone: string) => {
+    fireEvent.change(screen.getByLabelText("주문번호"), { target: { value: id } });
+    fireEvent.change(screen.getByLabelText("연락처"), { target: { value: phone } });
+  };
+  // 입력칸의 Enter 는 브라우저가 form 의 submit 으로 바꿔 준다.
+  const submit = () => fireEvent.submit(screen.getByLabelText("연락처").closest("form")!);
+
+  it("연락처는 전화 자판·자동 완성이고, 조회 중에는 두 번 보내지 않는다 (product.front#115)", async () => {
+    let answer: (res: Response) => void = () => {};
+    const fetchMock = vi.fn(() => new Promise<Response>((resolve) => { answer = resolve; }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<GuestOrderPage />);
+    expect(screen.getByRole("heading", { level: 1, name: "비회원 주문 조회" })).toBeInTheDocument();
+    expect(screen.getByLabelText("연락처")).toHaveAttribute("type", "tel");
+    expect(screen.getByLabelText("연락처")).toHaveAttribute("autocomplete", "tel");
+
+    fill("42", "010-1234-5678");
+    submit();
+    expect(await screen.findByRole("button", { name: "조회 중…" })).toBeDisabled();
+    submit();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    answer(new Response(null, { status: 404 }));
+    expect(await screen.findByRole("button", { name: "주문 조회" })).toBeEnabled();
+  });
+
+  it.each([
+    ["서버 오류", async () => new Response(null, { status: 503 })],
+    ["연결 실패", async () => { throw new TypeError("Failed to fetch"); }],
+  ])("%s는 주문 없음과 다른 문구를 보여준다 (product.front#115)", async (_name, respond) => {
+    vi.stubGlobal("fetch", vi.fn(respond));
+    render(<GuestOrderPage />);
+    fill("42", "010-1234-5678");
+    submit();
+    expect(await screen.findByText("주문 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.")).toBeInTheDocument();
+    expect(screen.getByLabelText("주문번호")).toHaveValue("42");
+  });
+
+  it("빈 칸은 보내지 않고 그 칸 옆에 알린다 (product.front#115)", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    render(<GuestOrderPage />);
+    fill("42", " ");
+    submit();
+    expect(screen.getByText("연락처를 입력해주세요.")).toBeInTheDocument();
+    expect(screen.queryByText("주문번호를 입력해주세요.")).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("메일 링크를 열다 서버 오류가 나면 다시 시도할 수 있다 (product.front#115)", async () => {
+    window.history.replaceState(null, "", "/guest-order?id=42&token=tok-1");
+    let ok = false;
+    vi.stubGlobal("fetch", vi.fn(async () => (ok ? json(order) : new Response(null, { status: 502 }))));
+    render(<GuestOrderPage />);
+    const retry = await screen.findByRole("button", { name: "다시 시도" });
+    ok = true;
+    fireEvent.click(retry);
+    expect(await screen.findByText("테스트 상품 × 1")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });
