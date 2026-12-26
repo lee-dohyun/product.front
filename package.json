@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@posselect/ui": "github:lee-dohyun/posselect-ui#v0.3.1",
-    "next": "16.4.5",
+    "next": "16.5.2",
     "react": "^19.0.0",
     "react-dom": "^19.3.0"
   },
