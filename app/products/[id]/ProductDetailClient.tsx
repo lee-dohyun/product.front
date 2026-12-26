@@ -19,8 +19,15 @@ import type { PublicPolicy } from "@/lib/product-notice";
 import type { ProductDetail } from "@/lib/product-server";
 import { findMatchingVariant } from "@/lib/variant-matching";
 import { isProductWishlisted } from "@/lib/wishlist";
+import DemoNotice from "@/app/DemoNotice";
+import {
+  fetchRestockSubscribedVariantIds,
+  subscribeRestockAlert,
+  unsubscribeRestockAlert,
+} from "@/lib/restock-alerts";
 import ProductNotice from "./ProductNotice";
 import ProductQa from "./ProductQa";
+import ProductQuestionsSection from "./ProductQuestionsSection";
 import ProductReviewsSection from "./ProductReviewsSection";
 
 /** 첫 variant 의 옵션값을 기본 선택으로 삼는다. */
@@ -143,6 +150,9 @@ export default function ProductDetailClient({ productId, initialProduct, hasSess
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [togglingWishlist, setTogglingWishlist] = useState(false);
   const [shareMessage, setShareMessage] = useState<string | null>(null);
+  const [restockVariantIds, setRestockVariantIds] = useState<Set<number>>(new Set());
+  const [restockBusy, setRestockBusy] = useState(false);
+  const [restockMessage, setRestockMessage] = useState<string | null>(null);
 
   const saleSuspended = policy?.saleSuspended === true;
 
@@ -183,7 +193,13 @@ export default function ProductDetailClient({ productId, initialProduct, hasSess
       .then((res) => (res.ok ? res.json() : null))
       .then((payload: unknown) => setIsWishlisted(isProductWishlisted(payload, productId)))
       .catch(() => setIsWishlisted(false));
-  }, [productId, initialProduct]);
+
+    if (hasSession) {
+      fetchRestockSubscribedVariantIds(productId)
+        .then((ids) => setRestockVariantIds(new Set(ids)))
+        .catch(() => setRestockVariantIds(new Set()));
+    }
+  }, [productId, initialProduct, hasSession]);
 
   const categoryId = product?.category.id ?? null;
   const currentId = product?.id ?? null;
@@ -321,6 +337,41 @@ export default function ProductDetailClient({ productId, initialProduct, hasSess
     }
   };
 
+  const handleToggleRestockAlert = async () => {
+    if (!selectedVariant || restockBusy) return;
+    if (!hasSession) {
+      redirectToLogin();
+      return;
+    }
+    const alreadySubscribed = restockVariantIds.has(selectedVariant.id);
+    setRestockBusy(true);
+    setRestockMessage(null);
+    try {
+      const res = alreadySubscribed
+        ? await unsubscribeRestockAlert(selectedVariant.id)
+        : await subscribeRestockAlert(selectedVariant.id);
+      if (res.status === 401) {
+        redirectToLogin();
+        return;
+      }
+      if (!res.ok) {
+        setRestockMessage(res.error ?? "처리에 실패했습니다.");
+        return;
+      }
+      setRestockVariantIds((prev) => {
+        const next = new Set(prev);
+        if (alreadySubscribed) next.delete(selectedVariant.id);
+        else next.add(selectedVariant.id);
+        return next;
+      });
+      setRestockMessage(
+        alreadySubscribed ? "재입고 알림을 해지했습니다." : "재입고 알림이 신청되었습니다.",
+      );
+    } finally {
+      setRestockBusy(false);
+    }
+  };
+
   if (notFound) return <ProductEmptyFallback />;
   if (!product) return null;
 
@@ -367,6 +418,7 @@ export default function ProductDetailClient({ productId, initialProduct, hasSess
               <div className="text-sm text-muted mb-1">{product.brand}</div>
             )}
             <h1 className="mb-3">{product.name}</h1>
+            {product.isDemo && <DemoNotice>데모 상품입니다. 실제로 판매하지 않으며, 주문해도 실제 결제나 배송은 이루어지지 않습니다.</DemoNotice>}
 
             {hasRating && (
               <a
@@ -515,6 +567,27 @@ export default function ProductDetailClient({ productId, initialProduct, hasSess
               </Button>
             </div>
 
+            {selectedVariant && selectedVariant.active && selectedVariant.stockQuantity === 0 && !saleSuspended && (
+              <div className="mb-3">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={restockBusy}
+                  onClick={() => void handleToggleRestockAlert()}
+                  style={{ width: "100%" }}
+                >
+                  {restockVariantIds.has(selectedVariant.id)
+                    ? "재입고 알림 신청됨 (해지)"
+                    : "재입고 알림 신청"}
+                </Button>
+                {restockMessage && (
+                  <p role="status" className="text-xs text-muted mt-1 mb-0">
+                    {restockMessage}
+                  </p>
+                )}
+              </div>
+            )}
+
             <div className="flex gap-2">
               <Button
                 variant="secondary"
@@ -555,6 +628,8 @@ export default function ProductDetailClient({ productId, initialProduct, hasSess
         <RelatedProductsSection products={relatedProducts} />
 
         <ProductReviewsSection productId={product.id} hasSession={hasSession} />
+
+        <ProductQuestionsSection productId={product.id} hasSession={hasSession} />
 
         <ProductQa productName={product.name} />
       </main>
