@@ -14,8 +14,8 @@ h1.page-title { font-size: 32px; }
 
 /* 공통 헤더(posselect-shell)는 스크립트가 와야 그려진다. 그 전까지 같은 높이를 비워 두어 본문이
    밀리지 않게 한다(posselect-shell#174). 헤더가 정의되면 이 규칙은 저절로 풀린다.
-   값은 실제 헤더 높이다. 셸에서 헤더 높이나 줄바꿈이 바뀌면 store/product/customer.front 를 같이 고친다. */
+   값은 헤더가 처음 그려질 때의 높이다(362px 이하는 글꼴이 온 뒤 250px 로 늘지만, 처음 높이인 200px 로
+   잡아야 덜 밀린다). 셸에서 헤더 높이나 줄바꿈이 바뀌면 store/product/customer.front 를 같이 고친다. */
 posselect-header:not(:defined) { display: block; min-height: 154px; }
 @media (max-width: 768px) { posselect-header:not(:defined) { min-height: 146px; } }
 @media (max-width: 480px) { posselect-header:not(:defined) { min-height: 200px; } }
-@media (max-width: 362px) { posselect-header:not(:defined) { min-height: 250px; } }
