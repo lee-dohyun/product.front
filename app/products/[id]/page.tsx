@@ -41,14 +41,14 @@ export default async function ProductDetailPage({ params }: PageProps) {
   if (result.status !== "ok") {
     return <ProductDetailClient productId={id} initialProduct={null} hasSession={hasSession} />;
   }
-  // 구조화 데이터(gateway#332) - 서버가 상품을 읽었을 때만 낸다.
-  const saleSuspended = await fetchSaleSuspendedOnServer(id);
+  // 구조화 데이터(gateway#332) - 서버가 상품을 읽었을 때만 낸다. 데모 상품은 「재고 있음」·가격이 실제 판매로
+  // 읽히므로 내지 않는다(gateway#447).
+  const jsonLd = result.data.isDemo
+    ? null
+    : serializeJsonLd(buildProductJsonLd(result.data, await fetchSaleSuspendedOnServer(id)));
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildProductJsonLd(result.data, saleSuspended)) }}
-      />
+      {jsonLd !== null && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />}
       <ProductDetailClient productId={id} initialProduct={result.data} hasSession={hasSession} />
     </>
   );

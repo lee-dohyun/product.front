@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button, Tag } from "@posselect/ui";
+import { buildLoginRedirectUrl } from "@/lib/product-detail";
 import {
   createProductReview,
   fetchEligibleReviewItems,
@@ -15,6 +16,8 @@ import {
   reportProductReview,
   REVIEW_CONTENT_MAX_LENGTH,
   REVIEW_PAGE_SIZE,
+  toggleReviewHelpful,
+  updateProductReview,
   type EligibleReviewOrderItem,
   type ProductReview,
   type ProductReviewPage,
@@ -173,7 +176,9 @@ export default function ProductReviewsSection({
               <ReviewListItem
                 key={review.id}
                 review={review}
+                hasSession={hasSession}
                 canReport={authenticated}
+                onUpdated={handleReviewCreated}
               />
             ))}
           </ul>
@@ -379,15 +384,78 @@ function ReviewWriteForm({
  */
 function ReviewListItem({
   review,
+  hasSession,
   canReport,
+  onUpdated,
 }: Readonly<{
   review: ProductReview;
+  hasSession: boolean;
   canReport: boolean;
+  onUpdated: () => void;
 }>) {
   const [reportOpen, setReportOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [reporting, setReporting] = useState(false);
   const [feedback, setFeedback] = useState<ReportFeedback | null>(null);
+
+  const [helpfulCount, setHelpfulCount] = useState(review.helpfulCount ?? 0);
+  const [helpfulByMe, setHelpfulByMe] = useState(review.helpfulByMe === true);
+  const [voting, setVoting] = useState(false);
+
+  const [editing, setEditing] = useState(false);
+  const [editRating, setEditRating] = useState(review.rating);
+  const [editContent, setEditContent] = useState(review.content);
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const handleToggleHelpful = async () => {
+    if (voting) return;
+    if (!hasSession) {
+      window.location.assign(buildLoginRedirectUrl(window.location.href));
+      return;
+    }
+    setVoting(true);
+    setFeedback(null);
+    try {
+      const res = await toggleReviewHelpful(review.id, helpfulByMe);
+      setHelpfulCount(res.helpfulCount);
+      setHelpfulByMe(res.helpfulByMe);
+    } catch (err) {
+      if (err instanceof ProductReviewError && err.status === 401) {
+        window.location.assign(buildLoginRedirectUrl(window.location.href));
+        return;
+      }
+      setFeedback({
+        kind: "error",
+        message: err instanceof ProductReviewError ? err.message : "도움이 돼요 처리에 실패했습니다.",
+      });
+    } finally {
+      setVoting(false);
+    }
+  };
+
+  const handleEditSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const trimmed = editContent.trim();
+    if (trimmed.length < 10) {
+      setFeedback({ kind: "error", message: "리뷰 내용은 10자 이상 입력해 주세요." });
+      return;
+    }
+    setSavingEdit(true);
+    setFeedback(null);
+    try {
+      await updateProductReview(review.id, { rating: editRating, content: trimmed });
+      setEditing(false);
+      setFeedback({ kind: "success", message: "리뷰를 수정했습니다." });
+      onUpdated();
+    } catch (err) {
+      setFeedback({
+        kind: "error",
+        message: err instanceof ProductReviewError ? err.message : "리뷰 수정에 실패했습니다.",
+      });
+    } finally {
+      setSavingEdit(false);
+    }
+  };
 
   const handleReportSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -446,28 +514,136 @@ function ReviewListItem({
           )}
         </div>
 
-        {canReport && !reportOpen && (
-          <button
-            type="button"
-            onClick={() => {
-              setReportOpen(true);
-              setFeedback(null);
-            }}
-            style={{
-              background: "transparent",
-              border: "none",
-              color: "var(--color-neutral-700)",
-              cursor: "pointer",
-              fontSize: "0.8rem",
-              padding: "var(--space-1)",
-            }}
-          >
-            신고
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {review.mine && !editing && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(true);
+                setEditRating(review.rating);
+                setEditContent(review.content);
+                setFeedback(null);
+              }}
+              style={{
+                background: "transparent",
+                border: "none",
+                color: "var(--color-accent)",
+                cursor: "pointer",
+                fontSize: "0.8rem",
+                padding: "var(--space-1)",
+              }}
+            >
+              수정
+            </button>
+          )}
+          {canReport && !reportOpen && !review.mine && (
+            <button
+              type="button"
+              onClick={() => {
+                setReportOpen(true);
+                setFeedback(null);
+              }}
+              style={{
+                background: "transparent",
+                border: "none",
+                color: "var(--color-neutral-700)",
+                cursor: "pointer",
+                fontSize: "0.8rem",
+                padding: "var(--space-1)",
+              }}
+            >
+              신고
+            </button>
+          )}
+        </div>
       </div>
 
-      <p className="whitespace-pre-wrap m-0 mb-2">{review.content}</p>
+      {editing ? (
+        <form
+          onSubmit={(e) => void handleEditSubmit(e)}
+          className="mt-2 mb-2 p-3"
+          style={{ background: "var(--color-surface)", border: "1px solid var(--color-divider)" }}
+        >
+          <div className="flex items-center gap-1 mb-2" role="group" aria-label="수정 별점 선택">
+            {STAR_VALUES.map((star) => (
+              <button
+                key={star}
+                type="button"
+                aria-label={`수정 ${star}점`}
+                aria-pressed={editRating === star}
+                onClick={() => setEditRating(star)}
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  cursor: "pointer",
+                  fontSize: "1.1rem",
+                  color: star <= editRating ? "var(--color-warning)" : "var(--color-neutral-700)",
+                }}
+              >
+                {star <= editRating ? "★" : "☆"}
+              </button>
+            ))}
+          </div>
+          <textarea
+            aria-label="수정 리뷰 내용"
+            className="input"
+            rows={3}
+            maxLength={REVIEW_CONTENT_MAX_LENGTH}
+            value={editContent}
+            onChange={(e) => setEditContent(e.target.value)}
+            disabled={savingEdit}
+            style={{ width: "100%", resize: "vertical" }}
+          />
+          <div className="flex justify-end gap-2 mt-2">
+            <Button type="button" variant="secondary" disabled={savingEdit} onClick={() => setEditing(false)}>
+              취소
+            </Button>
+            <Button type="submit" variant="primary" disabled={savingEdit}>
+              {savingEdit ? "저장 중..." : "저장"}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <p className="whitespace-pre-wrap m-0 mb-2">{review.content}</p>
+      )}
+
+      {!review.mine && (
+        <div className="mb-2">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            aria-pressed={helpfulByMe}
+            disabled={voting}
+            onClick={() => void handleToggleHelpful()}
+            style={{
+              padding: "2px 10px",
+              fontSize: "0.8rem",
+              borderColor: helpfulByMe ? "var(--color-accent)" : undefined,
+              color: helpfulByMe ? "var(--color-accent)" : undefined,
+            }}
+          >
+            도움이 돼요 ({helpfulCount})
+          </button>
+        </div>
+      )}
+
+      {review.replyContent && (
+        <div
+          className="mt-2 mb-2 p-3 text-sm"
+          style={{
+            background: "var(--color-surface)",
+            borderLeft: "2px solid var(--color-accent)",
+          }}
+        >
+          <div className="flex items-center gap-2 mb-1">
+            <strong>{review.replyAuthorType === "SELLER" ? "판매자 답글" : "관리자 답글"}</strong>
+            {review.repliedAt && (
+              <span className="text-xs text-muted">{formatReviewDate(review.repliedAt)}</span>
+            )}
+          </div>
+          <p className="whitespace-pre-wrap m-0">{review.replyContent}</p>
+        </div>
+      )}
 
       {reportOpen && (
         <form

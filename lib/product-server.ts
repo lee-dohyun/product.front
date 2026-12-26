@@ -31,6 +31,8 @@ export type ProductDetail = {
   reviewCount?: number | null;
   shippingBadge?: string | null;
   freeShipping?: boolean;
+  /** 실제로 팔지 않는 데모 상품(gateway#447). 없으면(구버전 응답) 데모가 아닌 것으로 본다. */
+  isDemo?: boolean;
 };
 
 export type ServerResult<T> =
@@ -121,7 +123,7 @@ export async function fetchSaleSuspendedOnServer(id: string, fetcher: typeof fet
 }
 
 /**
- * sitemap 용 전체 상품 id. size 는 product-api 상한(MAX_PAGE_SIZE=100)에 맞추고 page 를 명시한다.
+ * sitemap 용 전체 상품 id. 데모 상품은 검색에 내보내지 않으므로 뺀다(gateway#447). size 는 product-api 상한(MAX_PAGE_SIZE=100)에 맞추고 page 를 명시한다.
  * 한 쪽이라도 실패하면 error - 일부만 담은 sitemap 은 나머지 상품이 사라진 것으로 읽힌다.
  */
 export const SITEMAP_PAGE_SIZE = 100;
@@ -131,7 +133,7 @@ export async function fetchAllProductIdsOnServer(fetcher: typeof fetch = fetch):
   const ids: number[] = [];
   try {
     for (let page = 0; page < SITEMAP_MAX_PAGES; page++) {
-      const res = await serverFetch(`/api/products?page=${page}&size=${SITEMAP_PAGE_SIZE}`, fetcher);
+      const res = await serverFetch(`/api/products?page=${page}&size=${SITEMAP_PAGE_SIZE}&excludeDemo=true`, fetcher);
       if (!res.ok) return { status: "error" };
       const items = (await res.json()) as { id: number }[];
       ids.push(...items.map((p) => p.id));

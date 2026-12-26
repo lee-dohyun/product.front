@@ -27,6 +27,12 @@ describe("buildProductMetadata", () => {
     expect(m.openGraph?.images).toEqual([{ url: "https://img/1.png", alt: "색깔을 잃은 마을" }]);
   });
 
+  it("데모 상품만 noindex 를 낸다(gateway#447)", () => {
+    expect(buildProductMetadata(product({ isDemo: true })).robots).toEqual({ index: false, follow: true });
+    expect(buildProductMetadata(product({ isDemo: false }))).not.toHaveProperty("robots");
+    expect(buildProductMetadata(product())).not.toHaveProperty("robots");
+  });
+
   it("이미지가 없으면 대표 공유 이미지를 쓴다", () => {
     const m = buildProductMetadata(product({ images: [] }));
     expect(m.openGraph?.images).toEqual([{ url: DEFAULT_OG_IMAGE, alt: "색깔을 잃은 마을" }]);
