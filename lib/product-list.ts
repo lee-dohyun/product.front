@@ -30,6 +30,12 @@ export type ProductPage = { items: ProductSummary[]; total: number };
 /** 그리드가 2·3·4열이라 어느 폭에서도 마지막 줄이 꽉 차는 수. */
 export const PAGE_SIZE = 24;
 
+/** 주소의 `pages` 로 한 번에 다시 펼치는 쪽수 상한 - 주소를 고쳐 product-api 를 몰아치지 못하게 막는다. */
+export const MAX_RESTORED_PAGES = 20;
+
+/** 여러 쪽을 다시 받을 때 한 요청에 담는 쪽수. product-api 의 size 상한이 100 이다. */
+const PAGES_PER_REQUEST = 4;
+
 /** product-api 가 받는 정렬값(gateway#413). 첫 항목이 기본값이다. */
 export const SORT_OPTIONS = [
   { value: "latest", label: "최신순" },
@@ -106,13 +112,27 @@ export function listPageHref(filter: ProductListFilter): string {
   return query ? `/?${query}` : "/";
 }
 
-export function productListUrl(filter: ProductListFilter, page: number): string {
+/** 주소의 `pages`(「더보기」로 펼친 쪽수, product.front#108). 없거나 잘못된 값은 1. */
+export function parsePages(value: string | null): number {
+  if (!/^\d{1,6}$/.test(value ?? "")) return 1;
+  return Math.min(Math.max(Number(value), 1), MAX_RESTORED_PAGES);
+}
+
+/** 펼친 쪽수까지 담은 목록 주소. 뒤로 가기·새로 고침이 이 주소로 같은 길이의 목록을 다시 받는다. */
+export function expandedListHref(filter: ProductListFilter, pages: number): string {
+  const href = listPageHref(filter);
+  const restored = Math.min(pages, MAX_RESTORED_PAGES);
+  if (restored <= 1) return href;
+  return `${href}${href.includes("?") ? "&" : "?"}pages=${restored}`;
+}
+
+export function productListUrl(filter: ProductListFilter, page: number, size: number = PAGE_SIZE): string {
   const params = new URLSearchParams();
   if (filter.category) params.set("categoryId", filter.category);
   if (filter.q) params.set("q", filter.q);
   setNarrowing(params, filter);
   params.set("page", String(page));
-  params.set("size", String(PAGE_SIZE));
+  params.set("size", String(size));
   return `/api/products?${params.toString()}`;
 }
 
@@ -124,8 +144,9 @@ export async function fetchProductPage(
   filter: ProductListFilter,
   page: number,
   fetcher: typeof fetch = fetch,
+  size: number = PAGE_SIZE,
 ): Promise<ProductPage> {
-  const res = await fetcher(productListUrl(filter, page));
+  const res = await fetcher(productListUrl(filter, page, size));
   if (!res.ok) throw new Error(`product list ${res.status}`);
   const items = (await res.json()) as ProductSummary[];
   const header = res.headers.get("X-Total-Count");
@@ -137,4 +158,21 @@ export async function fetchProductPage(
 export function appendPage(current: ProductSummary[], next: ProductSummary[]): ProductSummary[] {
   const seen = new Set(current.map((p) => p.id));
   return [...current, ...next.filter((p) => !seen.has(p.id))];
+}
+
+/**
+ * 첫 쪽부터 `pages` 쪽까지를 한 목록으로 받는다(product.front#108). `load` 는 한 요청을 보내는 함수라
+ * 서버(내부 주소)와 브라우저(같은 출처)가 같은 계산을 쓴다. 하나라도 실패하면 전체가 실패한다 -
+ * 중간이 빠진 목록을 이어 보여 주지 않는다.
+ */
+export async function loadPages(
+  pages: number,
+  load: (page: number, size: number) => Promise<ProductPage>,
+): Promise<ProductPage> {
+  if (pages <= 1) return load(0, PAGE_SIZE);
+  const size = PAGE_SIZE * PAGES_PER_REQUEST;
+  const requests = Math.ceil(pages / PAGES_PER_REQUEST);
+  const loaded = await Promise.all(Array.from({ length: requests }, (_, i) => load(i, size)));
+  const items = loaded.reduce<ProductSummary[]>((all, page) => appendPage(all, page.items), []);
+  return { items: items.slice(0, pages * PAGE_SIZE), total: loaded[0].total };
 }

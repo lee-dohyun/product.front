@@ -41,6 +41,8 @@ export default function ProductListControls({
 }>) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // 휴대폰에서는 가격·품절 조건을 접어 첫 상품이 바로 보이게 한다(product.front#109). 넓은 화면은 늘 펼친다.
+  const [panelOpen, setPanelOpen] = useState(false);
   const [priceError, setPriceError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -121,13 +123,13 @@ export default function ProductListControls({
   }
 
   return (
-    <div className="mb-6" aria-busy={pending}>
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="field">
-          <label htmlFor="product-sort">정렬</label>
+    <div className="mb-4 sm:mb-6 sm:flex sm:flex-wrap sm:items-end sm:gap-x-4" aria-busy={pending}>
+      <div className="flex items-end gap-2">
+        <div className="field grow">
+          <label htmlFor="product-sort" className="max-sm:sr-only">정렬</label>
           <select
             id="product-sort"
-            className="input"
+            className="input max-sm:min-h-12!"
             value={filter.sort}
             onChange={(e) => apply({ sort: e.target.value as ProductSort })}
             disabled={pending}
@@ -139,80 +141,96 @@ export default function ProductListControls({
             ))}
           </select>
         </div>
-        <form onSubmit={applyPrice} className="flex flex-wrap items-end gap-2" noValidate>
-          <Field label="최소 가격(원)">
-            <Input
-              key={`min-${filter.minPrice ?? ""}`}
-              name="minPrice"
-              inputMode="numeric"
-              defaultValue={filter.minPrice ?? ""}
-              {...priceErrorProps}
-              style={{ width: "7rem" }}
-            />
-          </Field>
-          <Field label="최대 가격(원)">
-            <Input
-              key={`max-${filter.maxPrice ?? ""}`}
-              name="maxPrice"
-              inputMode="numeric"
-              defaultValue={filter.maxPrice ?? ""}
-              {...priceErrorProps}
-              style={{ width: "7rem" }}
-            />
-          </Field>
-          <Button type="submit" variant="secondary" disabled={pending}>
-            적용
-          </Button>
-        </form>
-        <label className="flex items-center gap-2 text-sm" style={{ minHeight: 36, cursor: "pointer" }}>
-          <input
-            type="checkbox"
-            checked={filter.inStock}
-            onChange={(e) => apply({ inStock: e.target.checked })}
-            disabled={pending}
-          />
-          품절 제외
-        </label>
+        <div className="sm:hidden">
+          <button
+            type="button"
+            className="btn btn-secondary min-h-12"
+            aria-expanded={panelOpen}
+            aria-controls="product-filter-panel"
+            onClick={() => setPanelOpen((open) => !open)}
+          >
+            가격·품절 필터 <span aria-hidden="true">{panelOpen ? "▲" : "▼"}</span>
+          </button>
+        </div>
       </div>
 
-      {/* 빠른 가격 범위 프리셋 */}
-      <div className="flex flex-wrap items-center gap-2 mt-3" aria-label="가격대 빠른 선택">
-        {PRICE_PRESETS.map((preset) => {
-          const active = filter.minPrice === preset.minPrice && filter.maxPrice === preset.maxPrice;
-          return (
-            <button
-              key={preset.label}
-              type="button"
+      <div id="product-filter-panel" className={`${panelOpen ? "max-sm:mt-3" : "max-sm:hidden"} sm:contents`}>
+        <div className="flex flex-wrap items-end gap-4">
+          <form onSubmit={applyPrice} className="flex flex-wrap items-end gap-2" noValidate>
+            <Field label="최소 가격(원)">
+              <Input
+                key={`min-${filter.minPrice ?? ""}`}
+                name="minPrice"
+                inputMode="numeric"
+                defaultValue={filter.minPrice ?? ""}
+                {...priceErrorProps}
+                style={{ width: "7rem" }}
+              />
+            </Field>
+            <Field label="최대 가격(원)">
+              <Input
+                key={`max-${filter.maxPrice ?? ""}`}
+                name="maxPrice"
+                inputMode="numeric"
+                defaultValue={filter.maxPrice ?? ""}
+                {...priceErrorProps}
+                style={{ width: "7rem" }}
+              />
+            </Field>
+            <Button type="submit" variant="secondary" disabled={pending}>
+              적용
+            </Button>
+          </form>
+          <label className="flex items-center gap-2 text-sm" style={{ minHeight: 36, cursor: "pointer" }}>
+            <input
+              type="checkbox"
+              checked={filter.inStock}
+              onChange={(e) => apply({ inStock: e.target.checked })}
               disabled={pending}
-              onClick={() => {
-                setPriceError(null);
-                apply({ minPrice: preset.minPrice, maxPrice: preset.maxPrice });
-              }}
-              className={`tag cursor-pointer ${active ? "tag-accent" : "tag-neutral"}`}
-              aria-pressed={active}
-            >
-              {preset.label}
-            </button>
-          );
-        })}
+            />
+            품절 제외
+          </label>
+        </div>
+
+        {/* 빠른 가격 범위 프리셋 */}
+        <div className="flex flex-wrap items-center gap-2 mt-3 sm:w-full" aria-label="가격대 빠른 선택">
+          {PRICE_PRESETS.map((preset) => {
+            const active = filter.minPrice === preset.minPrice && filter.maxPrice === preset.maxPrice;
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  setPriceError(null);
+                  apply({ minPrice: preset.minPrice, maxPrice: preset.maxPrice });
+                }}
+                className={`tag cursor-pointer min-h-8 ${active ? "tag-accent" : "tag-neutral"}`}
+                aria-pressed={active}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {priceError && (
-        <p id="product-price-error" role="alert" className="text-sm mt-2 mb-0" style={{ color: "var(--color-danger)" }}>
+        <p id="product-price-error" role="alert" className="text-sm mt-2 mb-0 sm:w-full" style={{ color: "var(--color-danger)" }}>
           {priceError}
         </p>
       )}
 
       {/* 활성 필터 칩 */}
       {activeChips.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 mt-3" aria-label="적용된 필터">
+        <div className="flex flex-wrap items-center gap-2 mt-3 sm:w-full" aria-label="적용된 필터">
           {activeChips.map((chip) => (
             <button
               key={chip.key}
               type="button"
               disabled={pending}
               onClick={chip.onRemove}
-              className="tag tag-outline cursor-pointer inline-flex items-center gap-1"
+              className="tag tag-outline cursor-pointer min-h-8 inline-flex items-center gap-1"
               aria-label={`${chip.label} 해제`}
             >
               <span>{chip.label}</span>

@@ -12,7 +12,7 @@
  */
 import type { Category } from "@/lib/categories";
 import type { Option, Variant } from "@/lib/variant-matching";
-import { productListUrl, type ProductListFilter, type ProductPage, type ProductSummary } from "@/lib/product-list";
+import { fetchProductPage, loadPages, type ProductListFilter, type ProductPage, type ProductSummary } from "@/lib/product-list";
 
 export type ProductDetail = {
   id: number;
@@ -72,22 +72,35 @@ export async function fetchProductDetailOnServer(
 }
 
 /**
- * 목록 첫 쪽. page·size 를 항상 명시한다 - 공개 목록 기본 페이징 강제(product.api#141)가 들어와도
+ * 목록 첫 쪽부터 `pages` 쪽까지(「더보기」로 펼친 만큼, product.front#108). page·size 를 항상 명시한다 - 공개 목록 기본 페이징 강제(product.api#141)가 들어와도
  * 같은 결과가 나오게.
  */
-export async function fetchFirstProductPageOnServer(
+export async function fetchProductPagesOnServer(
   filter: ProductListFilter,
+  pages: number,
   fetcher: typeof fetch = fetch,
 ): Promise<ServerResult<ProductPage>> {
   try {
-    const res = await serverFetch(productListUrl(filter, 0), fetcher);
-    if (!res.ok) return { status: "error" };
-    const items = (await res.json()) as ProductSummary[];
-    const header = res.headers.get("X-Total-Count");
-    const total = header !== null && /^\d+$/.test(header) ? Number(header) : items.length;
-    return { status: "ok", data: { items, total } };
+    const viaServer = ((path: string) => serverFetch(path, fetcher)) as typeof fetch;
+    const data = await loadPages(pages, (page, size) => fetchProductPage(filter, page, viaServer, size));
+    return { status: "ok", data };
   } catch {
     return { status: "error" };
+  }
+}
+
+/** 결과가 0건일 때 이어 줄 인기 상품(product.front#109). 없어도 되는 정보라 실패하면 빈 목록이다. */
+export async function fetchPopularProductsOnServer(
+  limit: number,
+  fetcher: typeof fetch = fetch,
+): Promise<ProductSummary[]> {
+  try {
+    const res = await serverFetch(`/api/products/main/best?limit=${limit}`, fetcher);
+    if (!res.ok) return [];
+    const data: unknown = await res.json();
+    return Array.isArray(data) ? (data as ProductSummary[]) : [];
+  } catch {
+    return [];
   }
 }
 
