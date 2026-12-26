@@ -101,3 +101,53 @@ describe("CartPage (product.front#116)", () => {
     await waitFor(() => expect(screen.queryByRole("note")).toBeNull());
   });
 });
+
+describe("장바구니를 열어 둔 사이 로그인이 만료된 회원의 주문(gateway#445)", () => {
+  function mockMember(meStatus: number) {
+    const cart = {
+      items: [{ variantId: 10, productId: 1, name: "테스트 키보드", price: 15000, quantity: 1, thumbnailUrl: null }],
+      totalPrice: 15000,
+    };
+    const address = {
+      id: 1, recipientName: "회원", phoneNumber: "010-0000-0000", zipCode: "00000",
+      address1: "주소", address2: null, isDefault: true,
+    };
+    return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === "/api/cart") return Response.json(cart);
+      if (url === "/api/auth/addresses") return Response.json([address]);
+      if (url === "/api/auth/me") return new Response("{}", { status: meStatus });
+      if (url === "/api/orders") return Response.json({ id: 7, status: "PAID", totalPrice: 15000 });
+      return new Response("{}", { status: 404 });
+    });
+  }
+
+  async function clickOrder() {
+    render(<CartPage />);
+    await screen.findByDisplayValue("010-0000-0000");
+    fireEvent.click(screen.getByRole("button", { name: /선택 상품 주문하기/ }));
+  }
+
+  it("유지 기간이 지났으면 비회원 주문을 만들지 않고 로그인으로 안내한다", async () => {
+    const spy = mockMember(401);
+
+    await clickOrder();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("로그인이 해제되었습니다. 다시 로그인한 뒤 주문해주세요.");
+    expect(screen.getByRole("link", { name: "로그인하기" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("https://customer.posselect.com/login?redirect_uri="),
+    );
+    expect(spy.mock.calls.some(([url]) => url === "/api/orders")).toBe(false);
+  });
+
+  it("로그인이 살아 있으면 비회원 이메일 없이 주문한다", async () => {
+    const spy = mockMember(200);
+
+    await clickOrder();
+
+    await waitFor(() => expect(spy.mock.calls.some(([url]) => url === "/api/orders")).toBe(true));
+    const [, init] = spy.mock.calls.find(([url]) => url === "/api/orders")!;
+    expect(String(init?.body)).not.toContain("guestEmail");
+  });
+});

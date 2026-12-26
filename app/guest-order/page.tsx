@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { BlueprintCorners, Tag } from "@posselect/ui";
+import { BlueprintCorners, Button, Field, Input, Tag } from "@posselect/ui";
 import { ClaimSection, type Claim } from "./ClaimSection";
 import {
   orderStatusLabel,
@@ -54,6 +54,9 @@ type OrderDetail = {
   claims: Claim[];
 };
 
+const NOT_FOUND = "주문을 찾을 수 없습니다. 주문번호와 연락처를 확인해주세요.";
+const SERVER_ERROR = "주문 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.";
+
 const won = (n: number) => `${n.toLocaleString()}원`;
 
 /** 구조화된 배송지가 있으면 그것을, 없으면(예전 주문) 한 줄 주소를 보여 준다. */
@@ -89,34 +92,45 @@ function GuestOrder() {
   const [error, setError] = useState("");
   const [lookupId, setLookupId] = useState("");
   const [lookupPhone, setLookupPhone] = useState("");
+  const [showMissing, setShowMissing] = useState(false);
+  const [lookingUp, setLookingUp] = useState(false);
 
   const load = (a: { id: string; token: string }) =>
     fetch(`/api/orders/${encodeURIComponent(a.id)}`, { headers: { "X-Order-Guest-Token": a.token } })
       .then((res) => {
-        if (res.status === 404) throw new Error("주문을 찾을 수 없습니다. 주문번호와 연락처를 확인해주세요.");
-        if (!res.ok) throw new Error("주문 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.");
+        if (res.status === 404) throw new Error(NOT_FOUND);
+        if (!res.ok) throw new Error(SERVER_ERROR);
         return res.json();
       })
       .then(setOrder)
-      .catch((e: Error) => setError(e.message));
+      // 연결 실패의 e.message 는 브라우저 영문 문구라 그대로 보여 주지 않는다.
+      .catch((e: Error) => setError(e.message === NOT_FOUND ? NOT_FOUND : SERVER_ERROR));
 
   useEffect(() => {
     if (access) load(access);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 열쇠(주문번호·토큰)가 바뀔 때만 다시 부른다
   }, [access?.id, access?.token]);
 
-  const lookup = async () => {
+  const lookup = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (lookingUp) return;
     setError("");
+    const missing = !lookupId || !lookupPhone.trim();
+    setShowMissing(missing);
+    if (missing) return;
+    setLookingUp(true);
     const res = await fetch("/api/orders/guest-lookup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ orderId: Number(lookupId), phone: lookupPhone }),
     }).catch(() => null);
-    if (!res || !res.ok) {
-      setError("주문을 찾을 수 없습니다. 주문번호와 연락처를 확인해주세요.");
+    const found: { orderId: number; guestToken: string } | null = res?.ok ? await res.json().catch(() => null) : null;
+    setLookingUp(false);
+    if (!found) {
+      // 400 은 서버가 읽지 못하는 주문번호·연락처다. 고객이 할 일은 404 와 같다.
+      setError(res?.status === 404 || res?.status === 400 ? NOT_FOUND : SERVER_ERROR);
       return;
     }
-    const found: { orderId: number; guestToken: string } = await res.json();
     const a = { id: String(found.orderId), token: found.guestToken };
     // 새로 고쳐도 다시 묻지 않게 주소에 남긴다 — 메일 링크와 같은 모양이다.
     window.history.replaceState(null, "", `/guest-order?id=${a.id}&token=${a.token}`);
@@ -125,20 +139,23 @@ function GuestOrder() {
 
   if (!access) {
     return (
-      <div style={{ maxWidth: 420, margin: "80px auto", padding: 32 }}>
-        <h2>비회원 주문 조회</h2>
+      <div className="mx-auto px-4 py-8 md:py-16" style={{ maxWidth: 452 }}>
+        <h1 className="page-title">비회원 주문 조회</h1>
         <p className="text-muted">주문 완료 화면이나 주문 확인 메일의 주문번호와, 주문할 때 적은 연락처를 입력하세요.</p>
-        <label htmlFor="guest-order-id" style={{ display: "block" }}>주문번호</label>
-        <input id="guest-order-id" className="input" inputMode="numeric" value={lookupId}
-          onChange={(e) => setLookupId(e.target.value.replace(/\D/g, ""))} style={{ width: "100%", marginBottom: 8 }} />
-        <label htmlFor="guest-order-phone" style={{ display: "block" }}>연락처</label>
-        <input id="guest-order-phone" className="input" value={lookupPhone}
-          onChange={(e) => setLookupPhone(e.target.value)} style={{ width: "100%", marginBottom: 12 }} />
-        {error && <p style={{ color: "var(--color-danger)" }}>{error}</p>}
-        <button className="btn btn-primary blueprint" disabled={!lookupId || !lookupPhone} onClick={lookup}>
-          <BlueprintCorners />
-          주문 조회
-        </button>
+        <form onSubmit={lookup} noValidate className="flex flex-col gap-3" aria-busy={lookingUp}>
+          <Field label="주문번호" error={showMissing && !lookupId && "주문번호를 입력해주세요."}>
+            <Input inputMode="numeric" autoComplete="off" style={{ minHeight: 48 }} value={lookupId}
+              onChange={(e) => setLookupId(e.target.value.replace(/\D/g, ""))} />
+          </Field>
+          <Field label="연락처" error={showMissing && !lookupPhone.trim() && "연락처를 입력해주세요."}>
+            <Input type="tel" autoComplete="tel" style={{ minHeight: 48 }} value={lookupPhone}
+              onChange={(e) => setLookupPhone(e.target.value)} />
+          </Field>
+          {error && <p role="alert" className="m-0" style={{ color: "var(--color-danger)" }}>{error}</p>}
+          <Button type="submit" variant="primary" style={{ minHeight: 48 }} disabled={lookingUp}>
+            {lookingUp ? "조회 중…" : "주문 조회"}
+          </Button>
+        </form>
       </div>
     );
   }
@@ -148,15 +165,31 @@ function GuestOrder() {
       <Link href="/" className="text-muted">
         ← 쇼핑 계속하기
       </Link>
-      {error && <p style={{ color: "var(--color-danger)" }}>{error}</p>}
+      {error && (
+        <div role="alert">
+          <p style={{ color: "var(--color-danger)" }}>{error}</p>
+          {error === SERVER_ERROR && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setError("");
+                void load(access);
+              }}
+            >
+              다시 시도
+            </Button>
+          )}
+        </div>
+      )}
+      {!order && !error && <p role="status" className="text-muted">주문을 불러오는 중…</p>}
       {order && (
         <>
-          <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <h1 className="page-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
             주문 #{order.id}
             <Tag variant={orderStatusVariant[order.status] ?? "neutral"}>
               {orderStatusLabel[order.status] ?? order.status}
             </Tag>
-          </h2>
+          </h1>
           <p className="text-muted" style={{ marginTop: 0 }}>
             주문일시 {dateTime(order.createdAt)}
           </p>
