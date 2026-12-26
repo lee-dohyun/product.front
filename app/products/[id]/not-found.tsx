@@ -12,7 +12,8 @@ import { EmptyState } from "@posselect/ui";
  */
 export default function ProductNotFound() {
   return (
-    <main className="max-w-3xl mx-auto p-8">
+    // 이 화면은 브라우저가 그려서 스타일이 내용보다 늦게 온다. 그 사이에는 숨겨 화면이 밀리지 않게 한다(product.front#123).
+    <main className="max-w-3xl mx-auto p-8 hidden-until-styled" style={{ visibility: "hidden" }}>
       <EmptyState
         icon={
           <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
