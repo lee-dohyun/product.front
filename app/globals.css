@@ -19,3 +19,6 @@ h1.page-title { font-size: 32px; }
 posselect-header:not(:defined) { display: block; min-height: 154px; }
 @media (max-width: 768px) { posselect-header:not(:defined) { min-height: 146px; } }
 @media (max-width: 480px) { posselect-header:not(:defined) { min-height: 200px; } }
+
+/* 인라인 visibility: hidden 을 스타일이 온 순간 푼다(product.front#123). */
+.hidden-until-styled { visibility: visible !important; }
