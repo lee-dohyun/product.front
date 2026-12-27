@@ -35,6 +35,17 @@ describe("ProductListControls (gateway#413)", () => {
     expect(push).toHaveBeenLastCalledWith("/");
   });
 
+  it("필터 초기화는 가격·품절만 풀고 카테고리·검색어·정렬을 남긴다 (product.front#127)", () => {
+    render(<ProductListControls filter={{ ...filter, sort: "price_asc", minPrice: 1000, maxPrice: 2000, inStock: true }} />);
+    fireEvent.click(screen.getByRole("button", { name: "필터 초기화" }));
+    expect(push).toHaveBeenLastCalledWith("/?category=9003&q=%ED%86%A0%EB%A7%88%ED%86%A0&sort=price_asc");
+  });
+
+  it("풀 조건이 없으면 필터 초기화가 보이지 않는다 (product.front#127)", () => {
+    render(<ProductListControls filter={{ ...filter, sort: "price_asc" }} />);
+    expect(screen.queryByRole("button", { name: "필터 초기화" })).not.toBeInTheDocument();
+  });
+
   it.each([
     ["만원", "", "가격은 숫자로 입력해 주세요."],
     ["2000", "1000", "최소 가격이 최대 가격보다 큽니다."],

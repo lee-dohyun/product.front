@@ -106,6 +106,25 @@ export async function fetchPopularProductsOnServer(
   }
 }
 
+/** 결과가 0건일 때 보던 카테고리에서 이어 줄 상품 - 살 수 있는 것을 리뷰 많은 순으로(product.front#127). 실패하면 빈 목록. */
+export async function fetchPopularInCategoryOnServer(
+  category: string,
+  limit: number,
+  fetcher: typeof fetch = fetch,
+): Promise<ProductSummary[]> {
+  try {
+    const params = new URLSearchParams({
+      categoryId: category, sort: "review_count_desc", inStock: "true", page: "0", size: String(limit),
+    });
+    const res = await serverFetch(`/api/products?${params}`, fetcher);
+    if (!res.ok) return [];
+    const data: unknown = await res.json();
+    return Array.isArray(data) ? (data as ProductSummary[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
  * 판매 중단 여부(product.api#100) - 구조화 데이터의 availability 에만 쓴다(gateway#332).
  * 조회에 실패하면 null(모름). 화면의 판매 중단 표시는 지금처럼 client 가 읽는다.

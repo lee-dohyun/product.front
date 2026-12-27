@@ -95,6 +95,16 @@ export function isNarrowed(filter: ProductListFilter): boolean {
   return filter.sort !== NO_FILTER.sort || filter.minPrice !== null || filter.maxPrice !== null || filter.inStock;
 }
 
+/** 「필터 초기화」로 풀리는 조건(가격·품절)이 하나라도 걸려 있는가(product.front#127). */
+export function hasConditions(filter: ProductListFilter): boolean {
+  return filter.minPrice !== null || filter.maxPrice !== null || filter.inStock;
+}
+
+/** 가격·품절 조건만 푼다. 보던 카테고리·검색어·정렬은 남긴다(product.front#127). */
+export function clearConditions(filter: ProductListFilter): ProductListFilter {
+  return { ...NO_FILTER, category: filter.category, q: filter.q, sort: filter.sort };
+}
+
 function setNarrowing(params: URLSearchParams, filter: ProductListFilter): void {
   if (filter.sort !== NO_FILTER.sort) params.set("sort", filter.sort);
   if (filter.minPrice !== null) params.set("minPrice", String(filter.minPrice));
