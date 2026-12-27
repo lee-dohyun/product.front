@@ -1,6 +1,11 @@
 import { cache } from "react";
 import type { Metadata } from "next";
-import { fetchCategoriesOnServer, fetchPopularProductsOnServer, fetchProductPagesOnServer } from "@/lib/product-server";
+import {
+  fetchCategoriesOnServer,
+  fetchPopularInCategoryOnServer,
+  fetchPopularProductsOnServer,
+  fetchProductPagesOnServer,
+} from "@/lib/product-server";
 import { PRODUCT_SITE_URL } from "@/lib/product-seo";
 import { isNarrowed, listPageHref, parseListFilter, parsePages, type ProductListFilter } from "@/lib/product-list";
 import { findCategoryBreadcrumb } from "@/lib/categories";
@@ -68,7 +73,9 @@ export default async function ProductListPage({ searchParams }: PageProps) {
   const pages = parsePages(single(params.pages));
   const [result, categoriesResult] = await Promise.all([fetchProductPagesOnServer(filter, pages), loadCategories()]);
   const isEmpty = result.status === "ok" && result.data.items.length === 0;
-  const popular = isEmpty ? await fetchPopularProductsOnServer(POPULAR_LIMIT) : [];
+  // 보던 카테고리에 살 수 있는 상품이 있으면 그것을, 없으면 전체 인기 상품을 보여 준다(product.front#127).
+  const inCategory = isEmpty && filter.category ? await fetchPopularInCategoryOnServer(filter.category, POPULAR_LIMIT) : [];
+  const popular = isEmpty && inCategory.length === 0 ? await fetchPopularProductsOnServer(POPULAR_LIMIT) : inCategory;
   return (
     <ProductListClient
       key={listPageHref(filter)}
@@ -76,6 +83,7 @@ export default async function ProductListPage({ searchParams }: PageProps) {
       initialPage={result.status === "ok" ? result.data : null}
       initialPages={pages}
       popular={popular}
+      popularInCategory={inCategory.length > 0}
       categories={categoriesResult.status === "ok" ? categoriesResult.data : []}
     />
   );

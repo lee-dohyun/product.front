@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { Button, Field, Input } from "@posselect/ui";
 import type { Category } from "@/lib/categories";
 import {
-  NO_FILTER,
   PRICE_PRESETS,
   SORT_OPTIONS,
+  clearConditions,
+  hasConditions,
   listPageHref,
   parsePrice,
   type ProductListFilter,
@@ -55,7 +56,7 @@ export default function ProductListControls({
 
   const resetAll = () => {
     setPriceError(null);
-    startTransition(() => router.push(listPageHref(NO_FILTER)));
+    startTransition(() => router.push(listPageHref(clearConditions(filter))));
   };
 
   const applyPrice = (e: React.FormEvent<HTMLFormElement>) => {
@@ -237,9 +238,11 @@ export default function ProductListControls({
               <span aria-hidden="true">×</span>
             </button>
           ))}
-          <Button variant="ghost" disabled={pending} onClick={resetAll}>
-            필터 초기화
-          </Button>
+          {hasConditions(filter) && (
+            <Button variant="ghost" disabled={pending} onClick={resetAll}>
+              필터 초기화
+            </Button>
+          )}
         </div>
       )}
     </div>
