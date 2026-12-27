@@ -5,7 +5,7 @@
 | 대상 | 쇼핑몰 고객(로그인하지 않은 고객) |
 | 화면 주소 | <https://product.posselect.com/wishlist> |
 | 필요한 권한 | 없음 |
-| 최종 확인 | 2026-12-27 — 배포 전 로컬 환경에서 브라우저(1280px·390px)로 확인. 운영 주소에서는 (미확인) |
+| 최종 확인 | 2026-12-27 — product.front `cfe53b0`, product.api `f9b866b`, store.front `1d2b93b`, posselect-shell `45a16f4`. 운영 주소에서 브라우저(1280px·390px)로 확인: 메인·목록·상세에서 찜, 「찜」 아이콘 → 「찜 목록」, 검증용 계정으로 이메일 로그인 → 「내 찜 목록」에 합쳐짐. 100개 상한 안내는 배포 전 로컬에서만 확인. 간편 로그인은 (미확인) |
 | 관련 이슈 | lee-dohyun/gateway#479 |
 
 > 양식: [사용자 설명서 표준](https://github.com/lee-dohyun/architecture/blob/main/docs/USER_GUIDE_STANDARD.md)
