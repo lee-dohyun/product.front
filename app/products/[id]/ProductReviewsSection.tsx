@@ -232,7 +232,7 @@ function ReviewWriteForm({
   onCreated: () => void;
 }>) {
   const [selectedOrderItemId, setSelectedOrderItemId] = useState<number>(eligibleItems[0].orderItemId);
-  const [rating, setRating] = useState<number>(5);
+  const [rating, setRating] = useState<number | null>(null);
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -245,7 +245,7 @@ function ReviewWriteForm({
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const trimmed = content.trim();
-    if (!trimmed || submitting) return;
+    if (!trimmed || rating === null || submitting) return;
 
     setSubmitting(true);
     setError(null);
@@ -257,7 +257,7 @@ function ReviewWriteForm({
         content: trimmed,
       });
       setContent("");
-      setRating(5);
+      setRating(null);
       setSuccess("리뷰가 등록되었습니다.");
       onCreated();
     } catch (err) {
@@ -311,7 +311,7 @@ function ReviewWriteForm({
 
       <div className="mb-3">
         <div className="text-sm mb-1">별점</div>
-        <div className="flex items-center gap-1" role="group" aria-label="별점 선택">
+        <div className="flex items-center gap-1" role="group" aria-label="별점 선택" aria-describedby="review-rating-hint">
           {STAR_VALUES.map((star) => (
             <button
               key={star}
@@ -325,15 +325,17 @@ function ReviewWriteForm({
                 border: "none",
                 cursor: submitting ? "default" : "pointer",
                 fontSize: "1.25rem",
-                color: star <= rating ? "var(--color-warning)" : "var(--color-neutral-700)",
+                color: star <= (rating ?? 0) ? "var(--color-warning)" : "var(--color-neutral-700)",
                 padding: "var(--space-1)",
                 lineHeight: 1,
               }}
             >
-              {star <= rating ? "★" : "☆"}
+              {star <= (rating ?? 0) ? "★" : "☆"}
             </button>
           ))}
-          <span className="text-sm text-muted ml-1">{rating}점</span>
+          <span id="review-rating-hint" className="text-sm text-muted ml-1">
+            {rating === null ? "별점을 골라야 등록할 수 있습니다." : `${rating}점`}
+          </span>
         </div>
       </div>
 
@@ -368,7 +370,7 @@ function ReviewWriteForm({
         </p>
       )}
 
-      <Button type="submit" variant="primary" disabled={submitting || content.trim().length === 0}>
+      <Button type="submit" variant="primary" disabled={submitting || rating === null || content.trim().length === 0}>
         {submitting ? "등록 중..." : "리뷰 등록"}
       </Button>
     </form>

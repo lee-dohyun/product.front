@@ -10,11 +10,12 @@ import {
 } from "@/lib/categories";
 import { buildLoginRedirectUrl, computeDiscountPercent } from "@/lib/product-detail";
 import {
-  NO_FILTER,
   PAGE_SIZE,
   appendPage,
+  clearConditions,
   expandedListHref,
   fetchProductPage,
+  hasConditions,
   isNarrowed,
   listPageHref,
   loadPages,
@@ -55,6 +56,7 @@ export default function ProductListClient({
   initialPage,
   initialPages = 1,
   popular = [],
+  popularInCategory = false,
   categories = [],
 }: Readonly<{
   filter: ProductListFilter;
@@ -63,6 +65,8 @@ export default function ProductListClient({
   initialPages?: number;
   /** 결과가 0건일 때만 온다. */
   popular?: ProductSummary[];
+  /** `popular` 이 보던 카테고리의 상품인가(product.front#127). */
+  popularInCategory?: boolean;
   categories?: Category[];
 }>) {
   const [products, setProducts] = useState<ProductSummary[]>(initialPage?.items ?? []);
@@ -220,6 +224,7 @@ export default function ProductListClient({
   else if (activeCategory) headingTitle = activeCategory.name;
   const hasMore = nextPage * PAGE_SIZE < total;
   const hasAnyFilter = !!(filter.category || filter.q || isNarrowed(filter));
+  const canClear = hasConditions(filter);
   let emptyTitle = hasAnyFilter ? "조건에 맞는 상품이 없습니다" : "등록된 상품이 없습니다";
   if (filter.q) emptyTitle = `"${filter.q}"에 맞는 상품이 없습니다`;
   const showSkeleton = loadingInitial || controlsPending;
@@ -232,7 +237,7 @@ export default function ProductListClient({
           {breadcrumb.map((cat) => (
             <span key={cat.id} className="inline-flex items-center gap-1.5">
               <span aria-hidden="true">/</span>
-              <Link href={`/?category=${cat.id}`} className="inline-flex items-center min-h-6 min-w-6 hover:underline">
+              <Link href={listPageHref({ ...filter, category: String(cat.id) })} className="inline-flex items-center min-h-6 min-w-6 hover:underline">
                 {cat.name}
               </Link>
             </span>
@@ -254,7 +259,7 @@ export default function ProductListClient({
             return (
               <Link
                 key={cat.id}
-                href={listPageHref({ ...NO_FILTER, category: String(cat.id) })}
+                href={listPageHref({ ...filter, category: String(cat.id) })}
                 className={`tag no-underline shrink-0 min-h-8 ${active ? "tag-accent" : "tag-neutral"}`}
                 aria-current={active ? "page" : undefined}
               >
@@ -299,8 +304,8 @@ export default function ProductListClient({
           description={hasAnyFilter ? "다른 검색어나 카테고리로 찾거나, 조건을 풀어 보세요." : "곧 새로운 상품이 등록될 예정입니다."}
           action={
             hasAnyFilter ? (
-              <Link href="/" className="btn btn-primary">
-                필터 초기화
+              <Link href={canClear ? listPageHref(clearConditions(filter)) : "/"} className="btn btn-primary">
+                {canClear ? "필터 초기화" : "전체 상품 보기"}
               </Link>
             ) : undefined
           }
@@ -311,7 +316,9 @@ export default function ProductListClient({
 
       {!showSkeleton && products.length === 0 && popular.length > 0 && (
         <section className="mt-10" aria-labelledby="popular-products-heading">
-          <h2 id="popular-products-heading" className="heading-md mb-4">인기 상품</h2>
+          <h2 id="popular-products-heading" className="heading-md mb-4">
+            {popularInCategory && activeCategory ? `${activeCategory.name} 인기 상품` : "인기 상품"}
+          </h2>
           <ProductGrid products={popular} wishlistedIds={wishlistedIds} onToggleWishlist={toggleWishlist} />
         </section>
       )}

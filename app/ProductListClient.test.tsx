@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NO_FILTER, parseListFilter, type ProductSummary } from "@/lib/product-list";
 import ProductListPage from "./page";
 import ProductListClient from "./ProductListClient";
@@ -10,17 +10,25 @@ const TOTAL = 129;
 let stock = 5;
 let wishlist: number[] = [];
 const requested: string[] = [];
+const CATEGORIES = [
+  { id: 9006, name: "홈인테리어", parentId: null, sortOrder: 1 },
+  { id: 9118, name: "가구", parentId: 9006, sortOrder: 1 },
+  { id: 9119, name: "조명", parentId: 9006, sortOrder: 2 },
+  { id: 9200, name: "빈 카테고리", parentId: null, sortOrder: 2 },
+];
 
 /** product-api 의 page·size 계약만 흉내 낸다. */
 function api(input: string): Response {
   const url = new URL(input, "https://product.posselect.com");
   requested.push(url.pathname + url.search);
   if (url.pathname === "/api/wishlists/product-ids") return new Response(JSON.stringify(wishlist));
-  if (url.pathname === "/api/categories") return new Response("[]");
+  if (url.pathname === "/api/categories") return new Response(JSON.stringify(CATEGORIES));
   if (url.pathname === "/api/products/main/best") {
     return new Response(JSON.stringify([{ id: 1, categoryId: 1, name: "많이 팔린 상품", price: 1000, stockQuantity: 1, thumbnailUrl: null }]));
   }
-  const total = url.searchParams.get("q") === "없는말" ? 0 : TOTAL;
+  const none = url.searchParams.get("q") === "없는말" || url.searchParams.get("maxPrice") === "1"
+    || url.searchParams.get("categoryId") === "9200";
+  const total = none ? 0 : TOTAL;
   const page = Number(url.searchParams.get("page"));
   const size = Number(url.searchParams.get("size"));
   const items: ProductSummary[] = Array.from({ length: Math.max(0, Math.min(size, total - page * size)) }, (_, i) => ({
@@ -145,5 +153,34 @@ describe("결과가 0건일 때 (product.front#109)", () => {
   it("상품이 있으면 인기 상품을 부르지 않는다", async () => {
     await open("");
     expect(requested.some((u) => u.includes("/main/best"))).toBe(false);
+  });
+});
+
+describe("조건을 바꿔도 보던 카테고리와 조건을 잃지 않는다 (product.front#127)", () => {
+  const hrefOf = (nav: string, name: string) =>
+    within(screen.getByRole("navigation", { name: nav })).getByRole("link", { name }).getAttribute("href");
+
+  it("하위 카테고리와 상위 경로로 옮겨도 정렬·가격·품절이 남고 쪽수는 처음으로 돌아간다", async () => {
+    await open("?category=9006&sort=price_asc&minPrice=100000&inStock=true&pages=2");
+    expect(hrefOf("하위 카테고리", "가구")).toBe("/?category=9118&sort=price_asc&minPrice=100000&inStock=true");
+    cleanup();
+    await open("?category=9118&minPrice=100000");
+    expect(hrefOf("하위 카테고리", "조명")).toBe("/?category=9119&minPrice=100000");
+    expect(hrefOf("카테고리 경로", "홈인테리어")).toBe("/?category=9006&minPrice=100000");
+  });
+
+  it("0건이면 카테고리에 남는 초기화와 같은 카테고리 상품을 보여 준다", async () => {
+    await open("?category=9006&sort=price_asc&maxPrice=1");
+    expect(screen.getByRole("link", { name: "필터 초기화" })).toHaveAttribute("href", "/?category=9006&sort=price_asc");
+    expect(screen.getByRole("heading", { level: 2, name: "홈인테리어 인기 상품" })).toBeInTheDocument();
+    expect(cards()).toHaveLength(8);
+    expect(requested.some((u) => u.includes("/main/best"))).toBe(false);
+  });
+
+  it("카테고리 자체가 비었으면 전체 상품과 전체 인기 상품으로 이어 준다", async () => {
+    await open("?category=9200");
+    expect(screen.getByRole("link", { name: "전체 상품 보기" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("heading", { level: 2, name: "인기 상품" })).toBeInTheDocument();
+    expect(screen.getByText("많이 팔린 상품")).toBeInTheDocument();
   });
 });
