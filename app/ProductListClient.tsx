@@ -19,6 +19,7 @@ import {
   type ProductPage,
   type ProductSummary,
 } from "@/lib/product-list";
+import { setWishlisted } from "@/lib/wishlist";
 
 const SKELETON_COUNT = 8;
 
@@ -72,8 +73,9 @@ export default function ProductListClient({
   const [loadMoreFailed, setLoadMoreFailed] = useState(false);
 
   const [wishlistedIds, setWishlistedIds] = useState<Set<number>>(new Set());
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
   const [wishlistError, setWishlistError] = useState<string | null>(null);
+  // 찜 조회가 도는 동안 누른 상품. 누르기 전 상태를 담은 응답이 하트를 되돌리지 않게 한다.
+  const touchedWhileLoading = useRef(new Set<number>());
 
   // 조건이 바뀐 뒤 도착한 이전 조건의 응답을 버린다.
   const filterKey = listPageHref(filter);
@@ -123,21 +125,18 @@ export default function ProductListClient({
   }, [filter, filterKey, initialPage, initialPages]);
 
   const refreshWishlist = useCallback(async () => {
+    touchedWhileLoading.current.clear();
     try {
       const res = await fetch("/api/wishlists/product-ids", { credentials: "include" });
-      if (res.status === 401 || res.status === 403) {
-        setIsAuthenticated(false);
-        setWishlistedIds(new Set());
-        return;
-      }
       if (!res.ok) return;
       const payload: unknown = await res.json();
-      setIsAuthenticated(true);
       if (Array.isArray(payload)) {
-        setWishlistedIds(new Set(payload.map(Number).filter(Number.isFinite)));
+        const touched = touchedWhileLoading.current;
+        const fetched = payload.map(Number).filter((id) => Number.isFinite(id) && !touched.has(id));
+        setWishlistedIds((prev) => new Set([...fetched, ...[...prev].filter((id) => touched.has(id))]));
       }
     } catch {
-      // 비로그인 또는 네트워크 오류 시 찜 표시를 그대로 둔다.
+      // 네트워크 오류면 찜 표시를 그대로 둔다.
     }
   }, []);
 
@@ -174,38 +173,25 @@ export default function ProductListClient({
 
   const toggleWishlist = async (productId: number) => {
     setWishlistError(null);
-    if (isAuthenticated === false) {
-      window.location.assign(buildLoginRedirectUrl(window.location.href));
-      return;
-    }
     const wasWishlisted = wishlistedIds.has(productId);
-    setWishlistedIds((prev) => {
-      const next = new Set(prev);
-      if (wasWishlisted) next.delete(productId);
-      else next.add(productId);
-      return next;
-    });
-    try {
-      const res = wasWishlisted
-        ? await fetch(`/api/wishlists/${productId}`, { method: "DELETE", credentials: "include" })
-        : await fetch(`/api/wishlists?productId=${productId}`, { method: "POST", credentials: "include" });
-      if (res.status === 401) {
-        window.location.assign(buildLoginRedirectUrl(window.location.href));
-        return;
-      }
-      if (!res.ok && !(res.status === 409 && !wasWishlisted)) {
-        throw new Error("wishlist toggle failed");
-      }
-    } catch {
-      // 실패하면 낙관적 토글을 되돌린다.
+    const show = (wishlisted: boolean) =>
       setWishlistedIds((prev) => {
         const next = new Set(prev);
-        if (wasWishlisted) next.add(productId);
+        if (wishlisted) next.add(productId);
         else next.delete(productId);
         return next;
       });
-      setWishlistError("찜 상태를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+    touchedWhileLoading.current.add(productId);
+    show(!wasWishlisted);
+    const result = await setWishlisted(productId, !wasWishlisted);
+    if (result.status === "ok") return;
+    // 저장되지 않았으면 먼저 바꿔 둔 하트를 되돌린다.
+    show(wasWishlisted);
+    if (result.status === "login-required") {
+      window.location.assign(buildLoginRedirectUrl(window.location.href));
+      return;
     }
+    setWishlistError(result.message ?? "찜 상태를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.");
   };
 
   const loadMore = async () => {

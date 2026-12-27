@@ -84,6 +84,19 @@ describe("ProductDetailClient (product.front#116)", () => {
     expect(screen.getByRole("option", { name: "LAN (+10,000원) (품절)" })).toBeInTheDocument();
   });
 
+  it("로그인하지 않아도 찜할 수 있다 (gateway#479)", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === "/api/products/7") return new Response(JSON.stringify(sampleProduct));
+      if (url.includes("/reviews")) return new Response(JSON.stringify({ items: [], total: 0, averageRating: 0 }));
+      return new Response("[]");
+    });
+    render(<ProductDetailClient productId="7" initialProduct={sampleProduct} hasSession={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "♡ 찜하기" }));
+    expect(await screen.findByRole("button", { name: "♥ 찜 취소" })).toBeInTheDocument();
+    expect(fetchSpy).toHaveBeenCalledWith("/api/wishlists?productId=7", { method: "POST", credentials: "include" });
+  });
+
   it("장바구니 담기 후 옵션을 바꾸면 담았습니다 상태가 초기화되고 posselect:cart-change 이벤트가 발신된다", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = typeof input === "string" ? input : input.toString();
