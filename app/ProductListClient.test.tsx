@@ -120,6 +120,28 @@ describe("뒤로 와도 펼쳐 둔 목록이 남는다 (product.front#108)", () 
   });
 });
 
+describe("비로그인 찜 (gateway#479)", () => {
+  /** 찜 쓰기 요청에만 정해진 응답을 준다. */
+  const answerWrites = (respond: () => Response) =>
+    vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => (init?.method ? respond() : api(input))));
+
+  it("로그인하지 않아도 하트가 채워진다", async () => {
+    answerWrites(() => new Response(null));
+    await open("");
+    fireEvent.click(screen.getAllByLabelText("찜하기")[0]);
+    await waitFor(() => expect(screen.getAllByLabelText("찜 해제")).toHaveLength(1));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("비회원 상한에 닿으면 하트를 되돌리고 서버의 안내를 보여 준다", async () => {
+    answerWrites(() => new Response("비회원은 100개까지 찜할 수 있습니다.", { status: 422 }));
+    await open("");
+    fireEvent.click(screen.getAllByLabelText("찜하기")[0]);
+    expect(await screen.findByRole("alert")).toHaveTextContent("비회원은 100개까지 찜할 수 있습니다.");
+    expect(screen.queryByLabelText("찜 해제")).not.toBeInTheDocument();
+  });
+});
+
 describe("결과가 0건일 때 (product.front#109)", () => {
   it("검색어를 다시 보여 주고 인기 상품으로 이어 준다", async () => {
     await open("?q=%EC%97%86%EB%8A%94%EB%A7%90");

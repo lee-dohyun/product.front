@@ -9,7 +9,7 @@
 게이트웨이 라우트 `product-front`가 `product-front.customer.svc.cluster.local:3000`으로 프록시하고,
 K3s에는 `customer` 네임스페이스의 `deployment/product-front`로 떠 있다.
 
-페이지: `/`(상품 목록), `/products/[id]`(상세), `/cart`(장바구니+주문서).
+페이지: `/`(상품 목록), `/products/[id]`(상세), `/cart`(장바구니+주문서), `/wishlist`(비회원 찜 목록 — 회원은 마이페이지로 보낸다).
 
 **자체 route handler가 하나도 없다.** 모든 데이터는 클라이언트에서 동일 출처로 `fetch`하고
 게이트웨이가 백엔드로 프록시한다(`~/msa/customer/networkpolicy.yaml` [5]의 "product front는 서버사이드
@@ -17,7 +17,7 @@ API 호출 0건" 서술과 일치).
 
 | 브라우저가 부르는 경로 | 게이트웨이 라우트 | 실제 백엔드 |
 | --- | --- | --- |
-| `/api/products/**`, `/api/categories/**`, `/api/cart/**` | `product-api` | product-api |
+| `/api/products/**`, `/api/categories/**`, `/api/cart/**`, `/api/wishlists/**` | `product-api` | product-api |
 | `/api/orders/**` | `order-api` | order-api |
 | `/api/auth/addresses/**` | `auth-api-addresses-product` | auth-api |
 
