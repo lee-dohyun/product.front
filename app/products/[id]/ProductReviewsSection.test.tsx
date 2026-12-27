@@ -187,10 +187,14 @@ describe("ProductReviewsSection", () => {
 
     expect(await screen.findByRole("heading", { name: "리뷰 작성" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "4점" }));
+    // 별점을 고르기 전에는 내용이 있어도 등록할 수 없고, 이유가 별점 옆에 보인다 (product.front#111)
     fireEvent.change(screen.getByLabelText("리뷰 내용"), {
       target: { value: "정말 만족스럽습니다." },
     });
+    expect(screen.getByText("별점을 골라야 등록할 수 있습니다.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "리뷰 등록" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "4점" }));
+    expect(screen.queryByText("별점을 골라야 등록할 수 있습니다.")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "리뷰 등록" }));
 
     expect(await screen.findByText("★ 4.0")).toBeInTheDocument();

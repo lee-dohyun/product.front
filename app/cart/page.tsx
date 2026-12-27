@@ -612,7 +612,7 @@ export default function CartPage() {
                         <div className="flex items-center gap-3">
                           <Link
                             href={`/products/${item.productId}`}
-                            className="w-16 h-16 duotone blueprint overflow-hidden flex-shrink-0 block"
+                            className="w-16 h-16 blueprint flex-shrink-0 block"
                           >
                             <BlueprintCorners />
                             {item.thumbnailUrl && (
@@ -683,7 +683,7 @@ export default function CartPage() {
                     />
                     <Link
                       href={`/products/${item.productId}`}
-                      className="w-16 h-16 duotone blueprint overflow-hidden flex-shrink-0 block"
+                      className="w-16 h-16 blueprint flex-shrink-0 block"
                     >
                       <BlueprintCorners />
                       {item.thumbnailUrl && (

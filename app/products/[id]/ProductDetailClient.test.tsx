@@ -85,7 +85,7 @@ describe("ProductDetailClient (product.front#116)", () => {
   });
 
   it("장바구니 담기 후 옵션을 바꾸면 담았습니다 상태가 초기화되고 posselect:cart-change 이벤트가 발신된다", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = typeof input === "string" ? input : input.toString();
       if (url === "/api/cart/items" && init?.method === "POST") {
         return new Response(JSON.stringify({}), { status: 200 });
@@ -106,9 +106,15 @@ describe("ProductDetailClient (product.front#116)", () => {
     window.addEventListener("posselect:cart-change", eventHandler);
     render(<ProductDetailClient productId="7" initialProduct={sampleProduct} hasSession={true} />);
 
+    fireEvent.click(screen.getByRole("button", { name: "수량 증가" }));
     fireEvent.click(screen.getByRole("button", { name: "장바구니 담기" }));
     await waitFor(() => expect(screen.getByText("장바구니에 담았습니다.")).toBeInTheDocument());
     expect(eventHandler).toHaveBeenCalledTimes(1);
+    // 고른 수량이 그대로 담긴다 (product.front#110)
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "/api/cart/items",
+      expect.objectContaining({ body: JSON.stringify({ variantId: 101, quantity: 2 }) }),
+    );
 
     fireEvent.change(screen.getByLabelText("인터페이스"), { target: { value: "12" } });
     expect(screen.queryByText("장바구니에 담았습니다.")).not.toBeInTheDocument();

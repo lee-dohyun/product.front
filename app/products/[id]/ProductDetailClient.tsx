@@ -390,7 +390,7 @@ export default function ProductDetailClient({ productId, initialProduct, hasSess
 
   return (
     <>
-      <main className="max-w-5xl mx-auto p-4 md:p-8 pb-28 md:pb-8">
+      <main className="max-w-5xl mx-auto p-4 md:p-8">
         <nav aria-label="카테고리 경로" className="text-sm text-muted mb-4 flex flex-wrap items-center gap-1.5">
           <Link href="/" className="hover:underline">전체</Link>
           <span aria-hidden="true">/</span>
@@ -402,7 +402,7 @@ export default function ProductDetailClient({ productId, initialProduct, hasSess
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-10">
           <div>
             {galleryImages.length > 0 ? (
-              <Gallery images={galleryImages} />
+              <Gallery images={galleryImages} className="gallery-original-color" />
             ) : (
               <div
                 className="blueprint flex items-center justify-center text-muted text-sm"
@@ -636,7 +636,7 @@ export default function ProductDetailClient({ productId, initialProduct, hasSess
 
       {/* 모바일 하단 고정 구매 바 (<= 768px) */}
       <div
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 px-4 py-3 flex items-center gap-3"
+        className="mobile-purchase-bar md:hidden fixed bottom-0 left-0 right-0 z-40 px-4 py-3 flex items-center gap-3"
         style={{
           background: "var(--color-bg)",
           borderTop: "1px solid var(--color-divider)",
