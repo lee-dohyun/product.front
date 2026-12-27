@@ -7,9 +7,9 @@ import {
   fetchProductPagesOnServer,
 } from "@/lib/product-server";
 import { PRODUCT_SITE_URL } from "@/lib/product-seo";
-import { isNarrowed, listPageHref, parseListFilter, parsePages, type ProductListFilter } from "@/lib/product-list";
+import { isNarrowed, parseListFilter, parsePages, type ProductListFilter } from "@/lib/product-list";
 import { findCategoryBreadcrumb } from "@/lib/categories";
-import ProductListClient from "./ProductListClient";
+import ProductListView from "./ProductListView";
 
 /**
  * 상품 목록 - 펼친 쪽까지의 상품 및 카테고리 트리 서버 렌더(product.front#74, product.front#116).
@@ -77,8 +77,7 @@ export default async function ProductListPage({ searchParams }: PageProps) {
   const inCategory = isEmpty && filter.category ? await fetchPopularInCategoryOnServer(filter.category, POPULAR_LIMIT) : [];
   const popular = isEmpty && inCategory.length === 0 ? await fetchPopularProductsOnServer(POPULAR_LIMIT) : inCategory;
   return (
-    <ProductListClient
-      key={listPageHref(filter)}
+    <ProductListView
       filter={filter}
       initialPage={result.status === "ok" ? result.data : null}
       initialPages={pages}

@@ -27,7 +27,7 @@ export const PRICE_PRESETS = [
 
 export type ProductPage = { items: ProductSummary[]; total: number };
 
-/** 그리드가 2·3·4열이라 어느 폭에서도 마지막 줄이 꽉 차는 수. */
+/** 그리드가 2·3·4·6열이라 어느 폭에서도 마지막 줄이 꽉 차는 수. */
 export const PAGE_SIZE = 24;
 
 /** 주소의 `pages` 로 한 번에 다시 펼치는 쪽수 상한 - 주소를 고쳐 product-api 를 몰아치지 못하게 막는다. */

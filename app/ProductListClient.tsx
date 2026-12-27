@@ -1,13 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button, EmptyState, ProductCard, SkeletonCard } from "@posselect/ui";
-import {
-  findCategoryBreadcrumb,
-  getVisibleCategoryPills,
-  type Category,
-} from "@/lib/categories";
 import { buildLoginRedirectUrl, computeDiscountPercent } from "@/lib/product-detail";
 import {
   PAGE_SIZE,
@@ -24,7 +19,6 @@ import {
   type ProductPage,
   type ProductSummary,
 } from "@/lib/product-list";
-import ProductListControls from "./ProductListControls";
 
 const SKELETON_COUNT = 8;
 
@@ -43,8 +37,7 @@ const fetchPages = (filter: ProductListFilter, pages: number): Promise<ProductPa
  *
  * 펼친 쪽까지는 서버 렌더가 받아 `initialPage` 로 넘긴다. 「더보기」로 펼친 쪽수는 주소의 `pages` 에 남겨,
  * 상세에서 뒤로 오거나 새로 고쳐도 서버가 같은 길이의 목록을 주고 브라우저가 보던 위치를 되살린다
- * (product.front#108). 카테고리 브레드크럼·하위 카테고리 필·결과 수·
- * 활성 필터 칩·가격 프리셋·`<ProductCard>`·낙관적 찜 토글·`<EmptyState>`·`<SkeletonCard>` 를 제공한다.
+ * (product.front#108). 제목·탭·필터·정렬은 `ProductListView` 가 그린다. `<ProductCard>`·낙관적 찜 토글·`<EmptyState>`·`<SkeletonCard>` 를 제공한다.
  *
  * @author antigravity
  * @since 2026-12-25
@@ -55,8 +48,9 @@ export default function ProductListClient({
   initialPage,
   initialPages = 1,
   popular = [],
-  popularInCategory = false,
-  categories = [],
+  popularTitle = "인기 상품",
+  pending = false,
+  onTotal,
 }: Readonly<{
   filter: ProductListFilter;
   initialPage: ProductPage | null;
@@ -64,15 +58,16 @@ export default function ProductListClient({
   initialPages?: number;
   /** 결과가 0건일 때만 온다. */
   popular?: ProductSummary[];
-  /** `popular` 이 보던 카테고리의 상품인가(product.front#127). */
-  popularInCategory?: boolean;
-  categories?: Category[];
+  popularTitle?: string;
+  /** 다른 조건으로 이동하는 중. */
+  pending?: boolean;
+  /** 다시 읽어 전체 개수가 바뀌면 알린다. 개수는 목록 밖(ProductListView)에 보인다. */
+  onTotal?: (total: number) => void;
 }>) {
   const [products, setProducts] = useState<ProductSummary[]>(initialPage?.items ?? []);
   const [total, setTotal] = useState(initialPage?.total ?? 0);
   const [nextPage, setNextPage] = useState(initialPage ? initialPages : 0);
   const [loadingInitial, setLoadingInitial] = useState(!initialPage);
-  const [controlsPending, setControlsPending] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreFailed, setLoadMoreFailed] = useState(false);
 
@@ -86,6 +81,14 @@ export default function ProductListClient({
 
   // 지금 화면에 펼쳐진 쪽수. 다시 읽는 사이 「더보기」를 누르면 짧은 옛 응답으로 덮지 않는다.
   const shownPages = useRef(initialPage ? initialPages : 0);
+
+  const reportTotal = useRef(onTotal);
+  useEffect(() => {
+    reportTotal.current = onTotal;
+  }, [onTotal]);
+  useEffect(() => {
+    if (!loadingInitial) reportTotal.current?.(total);
+  }, [loadingInitial, total]);
 
   useEffect(() => {
     latestFilterKey.current = filterKey;
@@ -224,72 +227,15 @@ export default function ProductListClient({
     }
   };
 
-  const breadcrumb = useMemo(
-    () => findCategoryBreadcrumb(categories, filter.category),
-    [categories, filter.category],
-  );
-  const categoryPills = useMemo(
-    () => getVisibleCategoryPills(categories, filter.category),
-    [categories, filter.category],
-  );
-  const activeCategory = breadcrumb.length > 0 ? breadcrumb[breadcrumb.length - 1] : null;
-  let headingTitle = "상품 목록";
-  if (filter.q) headingTitle = `"${filter.q}" 검색 결과`;
-  else if (activeCategory) headingTitle = activeCategory.name;
   const hasMore = nextPage * PAGE_SIZE < total;
   const hasAnyFilter = !!(filter.category || filter.q || isNarrowed(filter));
   const canClear = hasConditions(filter);
   let emptyTitle = hasAnyFilter ? "조건에 맞는 상품이 없습니다" : "등록된 상품이 없습니다";
   if (filter.q) emptyTitle = `"${filter.q}"에 맞는 상품이 없습니다`;
-  const showSkeleton = loadingInitial || controlsPending;
+  const showSkeleton = loadingInitial || pending;
 
   return (
-    <main className="max-w-5xl mx-auto p-4 md:p-8">
-      {breadcrumb.length > 0 && (
-        <nav aria-label="카테고리 경로" className="text-sm text-muted mb-2 flex flex-wrap items-center gap-x-1.5">
-          <Link href="/" className="inline-flex items-center min-h-6 min-w-6 hover:underline">전체</Link>
-          {breadcrumb.map((cat) => (
-            <span key={cat.id} className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true">/</span>
-              <Link href={listPageHref({ ...filter, category: String(cat.id) })} className="inline-flex items-center min-h-6 min-w-6 hover:underline">
-                {cat.name}
-              </Link>
-            </span>
-          ))}
-        </nav>
-      )}
-
-      <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-        <h1 className="m-0">{headingTitle}</h1>
-        {!showSkeleton && (
-          <p className="text-sm text-muted m-0">총 {total.toLocaleString("ko-KR")}개</p>
-        )}
-      </div>
-
-      {categoryPills.length > 0 && (
-        <nav aria-label="하위 카테고리" className="flex gap-2 mb-3 sm:mb-5 overflow-x-auto sm:flex-wrap">
-          {categoryPills.map((cat) => {
-            const active = filter.category === String(cat.id);
-            return (
-              <Link
-                key={cat.id}
-                href={listPageHref({ ...filter, category: String(cat.id) })}
-                className={`tag no-underline shrink-0 min-h-8 ${active ? "tag-accent" : "tag-neutral"}`}
-                aria-current={active ? "page" : undefined}
-              >
-                {cat.name}
-              </Link>
-            );
-          })}
-        </nav>
-      )}
-
-      <ProductListControls
-        filter={filter}
-        categories={categories}
-        onPendingChange={setControlsPending}
-      />
-
+    <>
       {wishlistError && (
         <p role="alert" className="text-sm mb-4" style={{ color: "var(--color-danger)" }}>
           {wishlistError}
@@ -298,7 +244,7 @@ export default function ProductListClient({
 
       {showSkeleton ? (
         <div
-          className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"
+          className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4 min-[112.5rem]:grid-cols-6 gap-4"
           aria-busy="true"
           aria-label="상품 목록 불러오는 중"
         >
@@ -331,7 +277,7 @@ export default function ProductListClient({
       {!showSkeleton && products.length === 0 && popular.length > 0 && (
         <section className="mt-10" aria-labelledby="popular-products-heading">
           <h2 id="popular-products-heading" className="heading-md mb-4">
-            {popularInCategory && activeCategory ? `${activeCategory.name} 인기 상품` : "인기 상품"}
+            {popularTitle}
           </h2>
           <ProductGrid products={popular} wishlistedIds={wishlistedIds} onToggleWishlist={toggleWishlist} />
         </section>
@@ -345,7 +291,7 @@ export default function ProductListClient({
           </Button>
         </div>
       )}
-    </main>
+    </>
   );
 }
 
@@ -355,7 +301,7 @@ function ProductGrid({ products, wishlistedIds, onToggleWishlist }: Readonly<{
   onToggleWishlist: (productId: number) => Promise<void>;
 }>) {
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4 min-[112.5rem]:grid-cols-6 gap-4">
       {products.map((product) => {
         const hasDiscount = product.listPrice != null && product.listPrice > product.price;
         return (
