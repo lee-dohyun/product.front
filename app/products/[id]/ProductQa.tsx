@@ -14,6 +14,10 @@ import { askProductQa, isAskable, ProductQaError, type QaAnswer } from "@/lib/pr
  * 어때요?" 같은 지시대명사 질문에는 구조적으로 답할 수 없다. 그래서 문구를 "비슷한 상품 찾기"로
  * 잡고, 예시 질문에 현재 상품명을 박아 넣어 상세 페이지 맥락과 이어지게 했다.
  *
+ * 서버가 503(준비 중)으로 답하면 입력칸과 예시를 거두고 안내만 남긴다(product.front#111). 이 상태는
+ * 저장하지 않으므로 화면을 다시 열면 입력칸이 돌아온다. 켜졌는지 미리 묻는 API 가 아직 없고, 질문을
+ * 보내 확인하면 켜진 뒤에 비용이 들어 화면을 열 때는 확인하지 않는다.
+ *
  * @author leedohyun
  * @since 2026-08-28
  * @see {@link https://github.com/lee-dohyun/product.front/issues/29}
@@ -53,6 +57,18 @@ export default function ProductQa({ productName }: { productName: string }) {
     setQuestion(example);
     void submit(example);
   };
+
+  if (error?.kind === "unavailable") {
+    return (
+      <section className="mt-8 pt-6" style={{ borderTop: "1px solid var(--color-divider)" }}>
+        <h2 className="heading-md mb-1">AI 에게 물어보기</h2>
+        <div role="alert">
+          <Tag variant="warning">{error.message}</Tag>
+          <p className="text-sm text-muted mt-2 mb-0">준비가 끝나면 이 자리에서 질문할 수 있습니다.</p>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="mt-8 pt-6" style={{ borderTop: "1px solid var(--color-divider)" }}>
@@ -117,14 +133,12 @@ export default function ProductQa({ productName }: { productName: string }) {
 
       {error && (
         <div role="alert">
-          <Tag variant={error.kind === "unavailable" ? "warning" : "danger"}>{error.message}</Tag>
-          {error.kind === "failed" && (
-            <div className="mt-2">
-              <Button variant="secondary" onClick={() => void submit(question)}>
-                다시 시도
-              </Button>
-            </div>
-          )}
+          <Tag variant="danger">{error.message}</Tag>
+          <div className="mt-2">
+            <Button variant="secondary" onClick={() => void submit(question)}>
+              다시 시도
+            </Button>
+          </div>
         </div>
       )}
 
@@ -142,7 +156,7 @@ export default function ProductQa({ productName }: { productName: string }) {
               {answer.products.map((p) => (
                 <Link key={p.id} href={`/products/${p.id}`} className="card blueprint elev-sm">
                   <BlueprintCorners />
-                  <div className="duotone blueprint aspect-square overflow-hidden">
+                  <div className="blueprint aspect-square">
                     <BlueprintCorners />
                     {p.thumbnailUrl && (
                       // eslint-disable-next-line @next/next/no-img-element

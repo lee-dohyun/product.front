@@ -50,7 +50,7 @@ describe("ProductQa", () => {
     expect(screen.getByText("1,290,000원")).toBeInTheDocument();
   });
 
-  it("503이면 준비 중으로 안내하고 재시도 버튼을 내지 않는다", async () => {
+  it("503이면 입력칸과 예시를 거두고 준비 중 안내만 보여준다", async () => {
     // 키 등록 전 프로덕션의 실제 상태다 — 눌러도 소용없는 재시도를 권하면 안 된다.
     mockFetch({ status: 503 });
     render(<ProductQa productName="노트북 A" />);
@@ -59,7 +59,25 @@ describe("ProductQa", () => {
     ask();
 
     expect(await screen.findByText("AI 답변 기능이 아직 준비 중입니다.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("화면을 열기만 해서는 요청하지 않고, 준비 중이던 화면도 다시 열면 입력칸이 나온다", async () => {
+    mockFetch({ status: 503 });
+    const first = render(<ProductQa productName="노트북 A" />);
+    expect(fetch).not.toHaveBeenCalled();
+    type("질문");
+    ask();
+    await screen.findByText("AI 답변 기능이 아직 준비 중입니다.");
+    first.unmount();
+
+    mockFetch({ status: 200, body: { answer: "이제 답할 수 있습니다.", products: [] } });
+    render(<ProductQa productName="노트북 A" />);
+    type("질문");
+    ask();
+
+    expect(await screen.findByText("이제 답할 수 있습니다.")).toBeInTheDocument();
   });
 
   it("그 외 실패는 재시도 버튼을 준다", async () => {
