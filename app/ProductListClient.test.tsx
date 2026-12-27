@@ -167,6 +167,17 @@ describe("조건을 바꿔도 보던 카테고리와 조건을 잃지 않는다 
     await open("?category=9118&minPrice=100000");
     expect(hrefOf("하위 카테고리", "조명")).toBe("/?category=9119&minPrice=100000");
     expect(hrefOf("카테고리 경로", "홈인테리어")).toBe("/?category=9006&minPrice=100000");
+    expect(hrefOf("하위 카테고리", "전체")).toBe("/?category=9006&minPrice=100000");
+  });
+
+  it("하위 카테고리 탭에서 지금 있는 곳을 알려 준다 (product.front#128)", async () => {
+    const current = () => within(screen.getByRole("navigation", { name: "하위 카테고리" }))
+      .getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.textContent);
+    await open("?category=9006");
+    expect(current()).toEqual(["전체"]);
+    cleanup();
+    await open("?category=9118");
+    expect(current()).toEqual(["가구"]);
   });
 
   it("0건이면 카테고리에 남는 초기화와 같은 카테고리 상품을 보여 준다", async () => {

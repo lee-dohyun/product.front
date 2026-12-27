@@ -30,3 +30,42 @@ posselect-header:not(:defined) { display: block; min-height: 154px; }
 
 /* 인라인 visibility: hidden 을 스타일이 온 순간 푼다(product.front#123). */
 .hidden-until-styled { visibility: visible !important; }
+
+/* — 상품 목록 배치 (product.front#128) — 왼쪽 여백은 공통 헤더와 같은 --space-6 이다. */
+.product-list-main { max-width: 1920px; margin: 0 auto; padding: 12px 16px 32px; }
+@media (min-width: 1024px) { .product-list-main { padding: 16px var(--space-6) 48px; } }
+
+.category-tabs { display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--color-divider); }
+.category-tabs a {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  min-width: 48px; min-height: 48px; padding: 0 12px;
+  font-size: 15px; color: var(--color-text); text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+.category-tabs a:hover { color: var(--color-accent); }
+.category-tabs a:focus-visible { outline-offset: -2px; }
+.category-tabs a[aria-current="page"] { font-weight: 700; color: var(--color-accent); border-bottom-color: var(--color-accent); }
+
+.list-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+@media (max-width: 1023px) {
+  .list-toolbar { position: sticky; top: 0; z-index: 10; margin: 0 -16px 8px; padding: 6px 16px; background: var(--color-bg); }
+}
+@media (min-width: 1024px) { .list-toolbar { display: contents; } }
+
+.filter-option {
+  display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0;
+  font: inherit; font-size: 14px; text-align: left; color: var(--color-text);
+  background: none; border: 0; cursor: pointer;
+}
+.filter-option:hover { color: var(--color-accent); }
+.filter-option.is-active { font-weight: 700; color: var(--color-accent); }
+@media (min-width: 1024px) { .filter-option { min-height: 32px; } }
+
+.filter-sheet {
+  position: fixed; inset: auto 0 0; width: 100%; max-width: none; max-height: 85dvh;
+  margin: 0; padding: 0; border: 0; color: var(--color-text); background: var(--color-bg);
+}
+.filter-sheet::backdrop { background: color-mix(in srgb, var(--color-neutral-900) 50%, transparent); }
+.filter-sheet-body { display: flex; flex-direction: column; max-height: 85dvh; }
+.filter-sheet .input { min-height: 48px; font-size: 16px; }
+html:has(.filter-sheet[open]) { overflow: hidden; }
