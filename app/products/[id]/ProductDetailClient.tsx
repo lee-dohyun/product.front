@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, EmptyState, Gallery, ProductCard, Tag } from "@posselect/ui";
@@ -18,7 +18,7 @@ import type { ProductSummary } from "@/lib/product-list";
 import type { PublicPolicy } from "@/lib/product-notice";
 import type { ProductDetail } from "@/lib/product-server";
 import { findMatchingVariant } from "@/lib/variant-matching";
-import { isProductWishlisted } from "@/lib/wishlist";
+import { isProductWishlisted, setWishlisted } from "@/lib/wishlist";
 import DemoNotice from "@/app/DemoNotice";
 import {
   fetchRestockSubscribedVariantIds,
@@ -149,6 +149,8 @@ export default function ProductDetailClient({ productId, initialProduct, hasSess
 
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [togglingWishlist, setTogglingWishlist] = useState(false);
+  // 찜 여부 조회가 끝나기 전에 누르면, 누르기 전 상태를 담은 응답이 나중에 와서 버튼을 되돌린다. 그 응답은 버린다.
+  const wishlistTouched = useRef(false);
   const [shareMessage, setShareMessage] = useState<string | null>(null);
   const [restockVariantIds, setRestockVariantIds] = useState<Set<number>>(new Set());
   const [restockBusy, setRestockBusy] = useState(false);
@@ -191,8 +193,12 @@ export default function ProductDetailClient({ productId, initialProduct, hasSess
 
     fetch("/api/wishlists/product-ids", { credentials: "include" })
       .then((res) => (res.ok ? res.json() : null))
-      .then((payload: unknown) => setIsWishlisted(isProductWishlisted(payload, productId)))
-      .catch(() => setIsWishlisted(false));
+      .then((payload: unknown) => {
+        if (!wishlistTouched.current) setIsWishlisted(isProductWishlisted(payload, productId));
+      })
+      .catch(() => {
+        // 찜은 부가 기능이다 — 조회가 안 되면 「찜하기」로 두고 화면은 그대로 쓴다.
+      });
 
     if (hasSession) {
       fetchRestockSubscribedVariantIds(productId)
@@ -286,34 +292,16 @@ export default function ProductDetailClient({ productId, initialProduct, hasSess
 
   const toggleWishlist = async () => {
     if (!product || togglingWishlist) return;
-    if (!hasSession) {
-      redirectToLogin();
-      return;
-    }
+    wishlistTouched.current = true;
     setTogglingWishlist(true);
-    try {
-      if (isWishlisted) {
-        const res = await fetch(`/api/wishlists/${product.id}`, { method: "DELETE", credentials: "include" });
-        if (res.status === 401) {
-          redirectToLogin();
-          return;
-        }
-        if (!res.ok) throw new Error("Failed to remove from wishlist");
-        setIsWishlisted(false);
-      } else {
-        const res = await fetch(`/api/wishlists?productId=${product.id}`, { method: "POST", credentials: "include" });
-        if (res.status === 401) {
-          redirectToLogin();
-          return;
-        }
-        if (!res.ok && res.status !== 409) throw new Error("Failed to add to wishlist");
-        setIsWishlisted(true);
-      }
-    } catch (e) {
-      console.error(e);
-      setCartError("찜하기 처리에 실패했습니다. 잠시 후 다시 시도해 주세요.");
-    } finally {
-      setTogglingWishlist(false);
+    const result = await setWishlisted(product.id, !isWishlisted);
+    setTogglingWishlist(false);
+    if (result.status === "ok") {
+      setIsWishlisted(!isWishlisted);
+    } else if (result.status === "login-required") {
+      redirectToLogin();
+    } else {
+      setCartError(result.message ?? "찜하기 처리에 실패했습니다. 잠시 후 다시 시도해 주세요.");
     }
   };
 
